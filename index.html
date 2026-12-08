@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>叮聽 AI｜叮哥茶飲社群評論分析系統</title>
+<meta name="claude:search" content="叮哥茶飲門市管理者用的評論分析系統：整合 Google 地圖、Dcard、Instagram、Facebook 與部落格的公開評論。可看全品牌與每一家門市的評分、星等分布、每月趨勢與抱怨主題，點進門市查看該店所有評論，1–2 星低分評論以紅色標示並可記錄處理狀態，另有 AI 改善報告與新評論匯入分析。類似顧客聲音（VOC）與口碑監測後台。">
+<style>
+
+:root{
+  color-scheme: light;
+  --page:#f7f5f2; --surface:#ffffff; --surface-2:#faf8f5;
+  --ink:#191919; --ink-2:#5f5f5f; --ink-3:#8a8a8a;
+  --line:#e7e3de; --axis:#c2c2c2; --grid:#eeeeee;
+  --accent:#8c2f39; --accent-soft:#f6e9ea; --accent-ink:#ffffff;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --good:#0aac23; --good-ink:#006c10; --warn:#fbb315; --warn-ink:#8a5a00; --crit:#dc3c3d; --crit-ink:#b42324;
+  --ring:rgba(11,11,11,.10);
+  --radius:14px;
+  --font: system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --page:#0f0f0f; --surface:#191919; --surface-2:#1f1f1f;
+    --ink:#efefef; --ink-2:#a8a8a8; --ink-3:#7c7c7c;
+    --line:#2e2e2e; --axis:#474747; --grid:#2a2a2a;
+    --accent:#e27b86; --accent-soft:#3a1f23; --accent-ink:#1a0c0e;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888;
+    --good:#0aac23; --good-ink:#53c556; --warn:#fbb315; --warn-ink:#fbb315; --crit:#dc3c3d; --crit-ink:#f07a7b;
+    --ring:rgba(255,255,255,.10);
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme: dark;
+    --page:#0f0f0f; --surface:#191919; --surface-2:#1f1f1f;
+    --ink:#efefef; --ink-2:#a8a8a8; --ink-3:#7c7c7c;
+    --line:#2e2e2e; --axis:#474747; --grid:#2a2a2a;
+    --accent:#e27b86; --accent-soft:#3a1f23; --accent-ink:#1a0c0e;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888;
+    --good:#0aac23; --good-ink:#53c556; --warn:#fbb315; --warn-ink:#fbb315; --crit:#dc3c3d; --crit-ink:#f07a7b;
+    --ring:rgba(255,255,255,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:14px;padding:14px 0 10px}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-weight:800;font-size:20px;flex:none}
+.brand h1{font-size:19px;margin:0;line-height:1.2}
+.brand p{margin:2px 0 0;color:var(--ink-2);font-size:13px}
+.brand .meta{margin-left:auto;text-align:right;font-size:12px;color:var(--ink-3)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{border:0;background:none;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;color:var(--ink-2);white-space:nowrap;font-weight:600}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+nav.tabs button:hover{color:var(--ink)}
+main{padding:22px 0 60px}
+section.view{display:none}
+section.view.on{display:block}
+h2{font-size:20px;margin:0 0 4px}
+h3{font-size:16px;margin:0 0 10px}
+.sub{color:var(--ink-2);margin:0 0 18px;font-size:14px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+@media (max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card.tight{padding:14px 16px}
+.kpi .label{color:var(--ink-2);font-size:13px}
+.kpi .value{font-size:30px;font-weight:750;line-height:1.15;margin:4px 0 2px}
+.kpi .note{font-size:12.5px;color:var(--ink-3)}
+.alert{border-left:4px solid var(--crit);background:var(--surface);border-radius:10px;padding:14px 16px;margin:16px 0;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.alert b{color:var(--crit-ink)}
+.chart{width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin:2px 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.foot{font-size:12.5px;color:var(--ink-3);margin-top:10px}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.14);border-radius:10px;padding:8px 10px;font-size:13px;z-index:99;display:none;max-width:280px}
+#tip b{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--ink-2);font-weight:600;background:var(--surface-2);position:sticky;top:0;cursor:pointer;user-select:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tablebox{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.status{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:13px;white-space:nowrap}
+.status .dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#fff;font-weight:800}
+.s-good{color:var(--good-ink)} .s-good .dot{background:var(--good)}
+.s-warn{color:var(--warn-ink)} .s-warn .dot{background:var(--warn);color:#0b0b0b}
+.s-crit{color:var(--crit-ink)} .s-crit .dot{background:var(--crit)}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;color:var(--ink-2);margin:2px 4px 2px 0;white-space:nowrap}
+.pill.pos{border-color:color-mix(in srgb,var(--good) 45%,var(--line));color:var(--good-ink)}
+.pill.neg{border-color:color-mix(in srgb,var(--crit) 45%,var(--line));color:var(--crit-ink)}
+.pill.neu{color:var(--ink-2)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.filters select,.filters input[type=search]{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:120px}
+.filters input[type=search]{flex:1;min-width:180px}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.rv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.rv:last-child{border-bottom:0}
+.rv .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--ink-2)}
+.rv .sum{font-size:15px;grid-column:1 / -1}
+.rv .tags{grid-column:1 / -1}
+.stars{color:#e0a100;letter-spacing:1px;font-size:13px}
+.plat{font-weight:700;color:var(--ink)}
+.count{font-size:13px;color:var(--ink-2);margin:0 0 8px}
+.issue{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:18px;margin-bottom:14px}
+.issue .hd{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.issue h3{margin:0;flex:1;min-width:200px}
+.prio{font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.p1{background:var(--crit);color:#fff}.p2{background:var(--warn);color:#0b0b0b}.p3{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
+.issue .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:12px}
+@media (max-width:800px){.issue .cols{grid-template-columns:1fr}}
+.issue ul{margin:6px 0 0;padding-left:20px}
+.issue li{margin:3px 0}
+.issue .kpi-line{margin-top:10px;font-size:13px;color:var(--ink-2);border-top:1px dashed var(--line);padding-top:8px}
+.ev{font-size:13.5px;color:var(--ink-2)}
+textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);resize:vertical}
+input[type=text],input[type=password]{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface);width:100%}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding-left:34px;margin:10px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12.5px;font-weight:800}
+.mode{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+@media (max-width:800px){.mode{grid-template-columns:1fr}}
+.mode label{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--surface)}
+.mode label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.mode input{margin-right:6px}
+.mode small{display:block;color:var(--ink-2);margin-top:4px}
+.msg{font-size:13.5px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:none;white-space:pre-wrap}
+.msg.err{border-color:var(--crit);color:var(--crit-ink)}
+.tools4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:900px){.tools4{grid-template-columns:1fr 1fr}}
+.tool b{display:block;font-size:15px}
+.tool span{font-size:13px;color:var(--ink-2)}
+.toggle-table{font-size:12.5px;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;margin-top:8px;font-weight:600}
+.hide{display:none!important}
+.strength{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.strength:last-child{border-bottom:0}
+.strength .n{font-weight:800;color:var(--good-ink);min-width:58px}
+kbd{font-family:ui-monospace,monospace;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:12px}
+code{font-family:ui-monospace,monospace;font-size:13px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+@media print{
+  header.top,nav,.no-print{display:none!important}
+  body{background:#fff}
+  section.view{display:none!important}
+  section.view.print-me{display:block!important}
+  .card,.issue{break-inside:avoid}
+}
+
+/* ---- v2 additions ---- */
+.scard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.scard{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--good);transition:transform .12s, box-shadow .12s}
+.scard:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.scard.st-warn{border-top-color:var(--warn)} .scard.st-crit{border-top-color:var(--crit)}
+.sc-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sc-name{font-weight:750}
+.sc-mid{display:flex;align-items:flex-end;gap:10px;margin:8px 0}
+.sc-big{font-size:34px;font-weight:800;line-height:1}
+.sc-big small{font-size:16px;color:#e0a100;margin-left:2px}
+.sc-sub{font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.sc-foot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);border-top:1px dashed var(--line);padding-top:8px}
+.red{color:var(--crit-ink);font-weight:700}
+.sd-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dist-row{display:grid;grid-template-columns:34px 1fr 110px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.dbar{height:14px;background:var(--surface-2);border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+.dbar i{display:block;height:100%;background:var(--s1);border-radius:7px}
+.dbar i.b1{background:var(--crit)} .dbar i.b2{background:#f18a59} .dbar i.b3{background:var(--warn)}
+.dv{font-variant-numeric:tabular-nums;text-align:right}
+.dv small{color:var(--ink-3);margin-left:4px}
+.sug{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--surface-2)}
+.sug-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sug-h a{margin-left:auto}
+.sug ul{margin:6px 0 0;padding-left:20px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13.5px}
+.chips button em{font-style:normal;color:var(--ink-3);margin-left:4px;font-weight:500}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chips button[aria-pressed="true"] em{color:inherit;opacity:.8}
+.chips button.c1{border-color:color-mix(in srgb,var(--crit) 50%,var(--line))}
+.rv{border-left:4px solid transparent}
+.rv.sev1{border-left-color:var(--crit);background:color-mix(in srgb,var(--crit) 6%,var(--surface))}
+.rv.sev2{border-left-color:#f18a59;background:color-mix(in srgb,#f18a59 6%,var(--surface))}
+.rv.sev3{border-left-color:var(--warn)}
+.rv.is-done{opacity:.55}
+.rv .side{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.badge.b1{background:var(--crit);color:#fff} .badge.b2{background:#f18a59;color:#fff} .badge.b3{background:var(--warn);color:#0b0b0b}
+select.st{border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);font-size:13px;font-weight:650}
+select.st-todo{color:var(--crit-ink);border-color:color-mix(in srgb,var(--crit) 50%,var(--line))}
+select.st-doing{color:var(--warn-ink);border-color:color-mix(in srgb,var(--warn) 60%,var(--line))}
+select.st-done{color:var(--good-ink);border-color:color-mix(in srgb,var(--good) 50%,var(--line))}
+.minis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:14px}
+@media (max-width:900px){.minis{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:520px){.minis{grid-template-columns:repeat(2,1fr)}}
+.mini b{display:block;font-size:24px;line-height:1.2}
+.t-b1{color:var(--crit-ink)} .t-b2{color:#c2571f} .t-b3{color:var(--warn-ink)}
+tr.clickrow{cursor:pointer} tr.clickrow:hover td{background:var(--surface-2)}
+details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
+@media (max-width:600px){.brand .meta{display:none}.rv{grid-template-columns:1fr}.rv .side{justify-content:flex-start}.dist-row{grid-template-columns:30px 1fr 92px}}
+.scard.st-na{border-top-color:#b9b9b9}
+.scard.more{display:flex;flex-direction:column;justify-content:center;background:var(--surface-2)}
+.s-na{color:var(--ink-3)} .s-na .dot{background:#9a9a9a}
+.grid-h{grid-column:1/-1;margin:10px 0 0;font-size:15px}
+.grid-h .count{font-weight:500;margin-left:4px}
+.kw{display:flex;flex-wrap:wrap;gap:6px}
+.alert.info{border-left-color:var(--s1)} .alert.info b{color:inherit}
+.cb{font-size:12px;text-decoration:none;color:var(--good-ink)} .cb.err{color:var(--crit-ink)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">叮</div>
+      <div>
+        <h1>叮聽 AI</h1>
+        <p>叮哥茶飲社群評論分析系統・管理者後台</p>
+      </div>
+      <div class="meta">資料收集日：2026-12-08<br>專題組員：林珈儀、簡允蕾<br><span id="cloud-badge"></span></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="overview" aria-selected="true">總覽</button>
+      <button role="tab" data-view="stores" aria-selected="false">門市</button>
+      <button role="tab" data-view="todo" aria-selected="false">待改善評論</button>
+      <button role="tab" data-view="reviews" aria-selected="false">評論資料庫</button>
+      <button role="tab" data-view="report" aria-selected="false">AI 改善報告</button>
+      <button role="tab" data-view="import" aria-selected="false">匯入・AI 分析</button>
+      <button role="tab" data-view="about" aria-selected="false">資料來源</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- 總覽 -->
+<section class="view on" id="v-overview">
+  <h2>評論總覽</h2>
+  <p class="sub">整合 Google 地圖、Dcard、Instagram、Facebook、部落格的公開評論，涵蓋全台 48 家門市。點任一家門市可看該店數據與評論。</p>
+  <div class="grid g4" id="kpis"></div>
+  <div class="alert" id="overview-alert"></div>
+  <h3 style="margin-top:18px">需要關注的門市 <span class="count">（警示、注意；點卡片進入門市）</span></h3>
+  <div class="scard-grid" id="store-grid"></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>明細分析門市：Google 總評分 vs 近 12 個月評分</h3>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Google 總評分（全部評論）</span><span><i style="background:var(--s2)"></i>近 12 個月平均</span></div>
+      <div class="chart" id="ch-dumbbell"></div>
+      <p class="foot">兩點距離越遠，代表近期變化越大。</p>
+    </div>
+    <div class="card">
+      <h3>負評（1–2★）最常提到的問題</h3>
+      <p class="count" id="neg-count"></p>
+      <div class="chart" id="ch-neg"></div>
+      <p class="foot">以關鍵字規則統計，一則評論可同時屬於多個主題。「價格」包含「像欠他錢」等用語，可能高估。</p>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>2026 年每月評論數（14 家門市合計）</h3>
+      <div class="chart" id="ch-month-n"></div>
+      <h3 style="margin-top:16px">2026 年每月平均星等</h3>
+      <div class="chart" id="ch-month-avg"></div>
+      <p class="foot">評論數暴增的月份（1–2 月、4–6 月）平均星等也明顯偏高，同期有多則評論提到「好評送保冷袋／杯袋」；相對地，7、8、10 月平均只有約 3.6–3.7★。月份依 Google 顯示的相對時間換算，為近似值。</p>
+    </div>
+    <div class="card">
+      <h3>顧客最常提到的品項</h3>
+      <div class="chart" id="ch-drinks"></div>
+      <p class="foot">統計 2,282 則有文字的 Google 評論中提到品項名稱的次數。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 門市列表 -->
+<section class="view" id="v-stores">
+  <h2>門市</h2>
+  <p class="sub">全台 48 家門市，依花蓮、台東、外縣市分組。點門市卡片或表格列，進入該店頁面查看數據與每一則評論。狀態：近 12 個月平均低於 3.8★ 或比總評分低 0.8★ 以上為「警示」；低於 4.4★ 為「注意」；只有評分、評論明細還沒匯入的門市標為「待匯入」（總評分低於 4.0★ 會標「注意」）。</p>
+  <div class="filters no-print"><select id="st-region"><option value="">全部地區</option><option>花蓮</option><option>台東</option><option>外縣市</option></select></div>
+  <div class="scard-grid" id="store-grid2"></div>
+  <h3 style="margin-top:20px">門市健檢表 <span class="count">（點標題排序）</span></h3>
+  <div class="tablebox"><table id="store-table"></table></div>
+</section>
+
+<!-- 單一門市 -->
+<section class="view" id="v-store">
+  <div id="sd-head"></div>
+  <div class="grid g4" id="sd-kpis"></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>Google 星等分布（全部評論）</h3><div id="sd-dist"></div><p class="foot">紅、橘、黃分別是 1★、2★、3★。</p></div>
+    <div class="card"><h3>2026 年每月評論數</h3><div class="chart" id="sd-month"></div><p class="foot">紅色長條＝當月平均低於 3.5★；滑過長條可看平均。</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>顧客抱怨什麼（低分評論）</h3><div class="chart" id="sd-neg"></div></div>
+    <div class="card"><h3>顧客稱讚什麼（4–5★ 評論）</h3><div class="chart" id="sd-pos"></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>AI 建議：這家店優先改善</h3><div id="sd-ai"></div></div>
+  <div class="card" style="margin-top:16px;padding:0">
+    <div style="padding:16px 16px 8px">
+      <h3 id="sd-reviews-h">這家店的評論</h3>
+      <div class="filters" style="margin-bottom:8px">
+        <div class="chips" id="sd-chips">
+          <button data-f="all">全部<em></em></button><button data-f="r1" class="c1">1★<em></em></button><button data-f="r2">2★<em></em></button><button data-f="r3">3★<em></em></button><button data-f="pos">好評<em></em></button><button data-f="todo">待處理<em></em></button>
+        </div>
+        <select id="sd-topic"></select>
+        <select id="sd-sort"><option value="low">低分優先</option><option value="new">最新優先</option></select>
+      </div>
+      <p class="count" id="sd-count"></p>
+      <div id="sd-notext"></div>
+    </div>
+    <div id="sd-list"></div>
+  </div>
+</section>
+
+<!-- 待改善評論 -->
+<section class="view" id="v-todo">
+  <h2>待改善評論</h2>
+  <p class="sub">所有 1–3★ 負面評論集中在這裡。逐則看完後把狀態改成「處理中」或「已改善」，方便追蹤各店改善進度。</p>
+  <div class="filters no-print">
+    <select id="td-store"></select>
+    <select id="td-star"><option value="">全部星等</option><option value="1">只看 1★</option><option value="2">只看 2★</option><option value="3">只看 3★</option><option value="u">只看食安／衛生</option></select>
+    <select id="td-time"><option value="12">近 12 個月</option><option value="">全部時間</option></select>
+    <select id="td-status"><option value="">全部狀態</option><option value="todo">未處理</option><option value="doing">處理中</option><option value="done">已改善</option></select>
+    <select id="td-topic"></select>
+    <button class="btn" id="td-export">匯出 CSV</button>
+  </div>
+  <div class="minis" id="td-kpis"></div>
+  <p class="count" id="td-count"></p>
+  <div class="card" style="padding:0" id="td-list"></div>
+</section>
+
+<!-- 評論資料庫 -->
+<section class="view" id="v-reviews">
+  <h2>評論資料庫</h2>
+  <p class="sub">每則評論都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。</p>
+  <div class="filters no-print">
+    <input type="search" id="rv-q" placeholder="搜尋關鍵字，例如：冰塊、珍珠、態度">
+    <select id="rv-plat"></select>
+    <select id="rv-store"><option value="">全部門市</option></select>
+    <select id="rv-star"><option value="">全部星等</option><option value="low">1–2★</option><option value="1">1★</option><option value="2">2★</option><option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select>
+    <select id="rv-sent"><option value="">全部情緒</option><option value="1">正面</option><option value="0">中立</option><option value="-1">負面</option></select>
+    <select id="rv-topic"></select>
+    <select id="rv-time"><option value="">全部時間</option><option value="12">近 12 個月</option></select>
+    <button class="btn" id="rv-export">匯出 CSV</button>
+  </div>
+  <p class="count" id="rv-count"></p>
+  <div class="card" style="padding:0" id="rv-list"></div>
+</section>
+
+<!-- AI 改善報告 -->
+<section class="view" id="v-report">
+  <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+    <div style="flex:1;min-width:260px">
+      <h2>給老闆的 AI 改善報告</h2>
+      <p class="sub">由 AI 歸納 3,146 則 Google 評論與社群貼文後，依「影響程度 × 出現次數」排出優先順序。每一項都附上證據與可以直接執行的做法。</p>
+    </div>
+    <div class="no-print" style="display:flex;gap:8px">
+      <button class="btn" id="btn-print">列印／存成 PDF</button>
+      <button class="btn primary" id="btn-ai-report">用 AI 重新產生報告</button>
+    </div>
+  </div>
+  <div class="msg" id="report-msg"></div>
+  <div id="ai-report-extra"></div>
+  <div id="issues"></div>
+  <div class="card"><h3>✓ 顧客最肯定、應該保持的優勢</h3><div id="strengths"></div></div>
+</section>
+
+<!-- 匯入 -->
+<section class="view" id="v-import">
+  <h2>匯入新評論・AI 分析</h2>
+  <p class="sub">把新收集到的評論貼進來（一行一則，或用 CSV：<code>平台,門市,星等,日期,內容</code>，門市寫「吉安店」「池上店」「高雄五甲店」都可以），選擇分析方式後按「開始分析」。結果會加入各門市頁面與評論資料庫；有接上雲端資料庫的話會同時上傳到試算表。</p>
+  <div class="card" id="cloud-card" style="margin-bottom:16px">
+    <h3>☁ 雲端資料庫：新評論自動匯入</h3>
+    <p class="count">接上 Google 試算表後，<b>店內 QR 意見表</b>、<b>Google 商家評論（官方 API，需老闆授權）</b>、<b>這一頁貼上的評論</b>都會進到同一張試算表；Apps Script 每 30 分鐘用 Gemini 自動分析（情緒、主題、摘要、建議），這個網站開著時每 5 分鐘自動更新。處理狀態也會寫回試算表，多位管理者看到的是同一份。</p>
+    <div class="grid g2" style="gap:10px">
+      <div><label class="count">Apps Script 網頁應用程式網址</label><input type="url" id="cl-url" placeholder="https://script.google.com/macros/s/……/exec"></div>
+      <div><label class="count">管理密碼（執行 setup 時產生；留空＝只讀）</label><input type="password" id="cl-token" placeholder="WRITE_TOKEN"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="cl-connect">連線並同步</button><button class="btn" id="cl-now">立即同步</button><button class="btn" id="cl-off">中斷連線</button><label class="count"><input type="checkbox" id="cl-push" checked> 這頁匯入的評論也上傳到雲端</label></div>
+    <div class="msg" id="cl-msg"></div>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>1. 貼上評論或上傳檔案</h3>
+      <textarea id="imp-text" placeholder="例：&#10;Google 地圖,吉安店,5,2026-12,柳橙綠超好喝店員也很親切&#10;Dcard,東華店,,2026-12,今天點微糖去冰結果超多冰…&#10;或直接一行一則：紅烏龍好喝但等了20分鐘"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <label class="btn" style="display:inline-block">上傳 CSV／TXT<input type="file" id="imp-file" accept=".csv,.txt" hidden></label>
+        <button class="btn" id="imp-sample">放入範例</button>
+        <button class="btn" id="imp-clear-text">清空</button>
+      </div>
+      <h3 style="margin-top:16px">2. 選擇分析方式</h3>
+      <div class="mode">
+        <label><input type="radio" name="mode" value="rule" checked><b>快速分析</b><small>關鍵字規則，免金鑰、立即完成（非生成式 AI）</small></label>
+        <label><input type="radio" name="mode" value="gemini"><b>Gemini AI</b><small>呼叫 Gemini API 理解語意、改寫摘要、給建議</small></label>
+        <label><input type="radio" name="mode" value="manual"><b>ChatGPT／Claude</b><small>複製提示詞貼到 AI 對話，再把結果貼回來</small></label>
+      </div>
+      <div id="gemini-box" class="hide">
+        <div class="grid g2" style="gap:10px">
+          <div><label class="count">Gemini API 金鑰</label><input type="password" id="gm-key" placeholder="貼上你在 Google AI Studio 建立的金鑰"></div>
+          <div><label class="count">模型名稱</label><input type="text" id="gm-model" value="gemini-flash-latest"></div>
+        </div>
+        <label class="count" style="display:block;margin-top:8px"><input type="checkbox" id="gm-remember"> 記住金鑰（只存在這台電腦的瀏覽器）</label>
+        <button class="btn" id="gm-test" style="margin-top:6px">測試連線並列出可用模型</button>
+      </div>
+      <div id="manual-box" class="hide">
+        <button class="btn" id="mn-copy">① 複製提示詞</button>
+        <p class="count" style="margin-top:8px">② 貼到 ChatGPT 或 Claude，③ 把它回覆的 JSON 貼到下面：</p>
+        <textarea id="mn-json" style="min-height:110px" placeholder='[{"i":1,"sentiment":"負面","topics":["甜度冰塊"],"drinks":["紅烏龍"],"summary":"...","suggestion":"...","urgent":false}]'></textarea>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px"><button class="btn primary" id="imp-run">開始分析</button></div>
+      <div class="msg" id="imp-msg"></div>
+    </div>
+    <div class="card">
+      <h3>3. 分析結果</h3>
+      <p class="count" id="imp-count">尚未匯入評論。</p>
+      <div id="imp-result"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap" class="no-print">
+        <button class="btn" id="imp-export">匯出全部匯入結果（CSV）</button>
+        <button class="btn" id="imp-reset">清除匯入資料</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 資料來源 -->
+<section class="view" id="v-about">
+  <h2>資料來源與方法</h2>
+  <p class="sub">說明資料怎麼來、AI 怎麼用、有哪些限制。</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>系統流程</h3>
+      <ol class="steps">
+        <li><b>收集</b>：從 Google 地圖（全台 48 家門市，其中 14 家完成明細分析）、Dcard、Instagram、Facebook、部落格讀取公開評論；之後由雲端資料庫自動匯入新評論。</li>
+        <li><b>整理</b>：去除評論者姓名與店員外貌描述等個資；評論改寫成重點摘要並保留來源連結。</li>
+        <li><b>AI 分析</b>：判斷情緒、歸類主題（口味、甜度冰塊、服務、做錯漏料、食安…）、找出提及品項。</li>
+        <li><b>呈現</b>：總覽、每家門市頁面、待改善評論清單，以及給老闆的改善優先順序。</li>
+        <li><b>追蹤</b>：管理者逐則標記「處理中／已改善」，新評論可隨時匯入分析。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>本專題使用的 AI 工具</h3>
+      <div class="tools4" style="grid-template-columns:1fr 1fr">
+        <div class="tool card tight"><b>Claude</b><span>協助讀取並整理各平台公開評論、撰寫系統程式、產出分類與改善建議</span></div>
+        <div class="tool card tight"><b>Gemini</b><span>系統內建的即時分析引擎（Gemini API），分析新匯入的評論</span></div>
+        <div class="tool card tight"><b>ChatGPT</b><span>「手動模式」分析新評論，並交叉驗證 AI 的分類結果</span></div>
+        <div class="tool card tight"><b>NotebookLM</b><span>上傳匯出的報告，產生語音摘要與問答，方便老闆快速吸收</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>資料範圍</h3><div class="tablebox"><table id="source-table"></table></div></div>
+  <div class="card" style="margin-top:16px">
+    <h3>目前的限制</h3>
+    <ul>
+      <li><b>評論日期是近似值</b>：Google 只顯示「3 個月前」「1 年前」等相對時間，系統換算成月份，一年以上只能以「年」為單位。</li>
+      <li><b>好評只收錄代表性樣本</b>：1–3★ 有文字的評論全部收錄；4–5★ 每店收錄 10 則代表性好評，完整好評請點「原文」到 Google 查看。</li>
+      <li><b>處理狀態</b>：沒接雲端時只存在這台電腦的瀏覽器；接上「雲端資料庫」後會寫回 Google 試算表，多人共用。</li>
+      <li><b>新增 34 家門市目前只有評分</b>：2026-12-08 收集時 Google 地圖開始限速，這些門市先收錄總評分與評分數（池上、成功、富里另有星等分布與最新評論），評論內文由雲端資料庫陸續匯入。</li>
+      <li><b>關鍵字統計會誤判</b>：例如「像欠他錢」其實是在講態度，卻會被算進「價格」；AI 語意分析較準。</li>
+      <li><b>評分可能被活動灌水</b>：多家門市評論提到「好評送保冷袋／環保袋」，這類評論會讓總評分偏高。</li>
+      <li><b>IG／FB 資料少</b>：需登入才能瀏覽，且公開搜尋多為店家貼文；正式上線建議由老闆授權，以官方 API 讀取自家粉專與 IG 留言。</li>
+      <li><b>「店家已回覆」為系統偵測</b>：依 Google 頁面是否有業主回覆判斷，可能有少數誤差。</li>
+    </ul>
+  </div>
+</section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const GOOGLE_AGG = {"東大門店": {"h": [47, 4, 10, 10, 115], "c": 186, "wt": 140, "r12": [72, 311, 11], "asp": {"口味茶香": 55, "甜度冰塊": 10, "配料": 14, "等候出餐": 15, "服務態度": 56, "價格": 12, "飲料做錯": 9, "外送包裝": 2, "電話線上點餐": 1, "環境衛生": 1}, "neg": {"口味茶香": 9, "等候出餐": 12, "服務態度": 29, "價格": 8, "飲料做錯": 3, "外送包裝": 2, "配料": 1, "甜度冰塊": 2, "電話線上點餐": 1, "環境衛生": 1}, "dr": {"紅烏龍": 11, "烏龍": 11, "奶蓋": 7, "綠茶": 5, "柳橙": 7, "鮮奶": 5, "熟成紅茶": 1, "紅茶": 2, "奶茶": 4, "洛神": 7, "寒天": 3, "黑糖": 1, "梅": 2, "芋頭": 2, "芒果": 2, "冰沙": 2, "冬瓜": 1, "青茶": 2, "蜂蜜": 2, "葡萄柚": 1}, "t": {"2026-12": [1, 5], "2026-11": [5, 11], "2026-10": [2, 3], "2026-09": [2, 9], "2026-07": [3, 11], "2026-06": [2, 10], "2026-05": [2, 8], "2026-04": [2, 9], "2026-03": [2, 6], "2026-02": [1, 5], "2026-01": [50, 234], "1y": [61, 204], "2y": [13, 39], "3y": [40, 146]}, "cd": [47, 4, 10, 10, 115]}, "吉安店": {"h": [15, 2, 6, 21, 790], "c": 300, "wt": 203, "r12": [80, 396, 1], "asp": {"服務態度": 83, "口味茶香": 109, "環境衛生": 7, "飲料做錯": 1, "價格": 3, "甜度冰塊": 3, "等候出餐": 5, "外送包裝": 2, "配料": 7}, "neg": {"環境衛生": 1, "口味茶香": 1, "甜度冰塊": 1, "服務態度": 2}, "dr": {"紅烏龍": 7, "烏龍": 7, "紅茶": 4, "奶茶": 6, "鮮奶": 4, "柳橙": 6, "芋頭": 1, "冰沙": 1, "洛神": 4, "奶蓋": 3, "青茶": 1, "寒天": 1, "冬瓜": 1, "檸檬": 1, "梅": 1}, "t": {"2026-12": [2, 10], "2026-11": [4, 20], "2026-09": [2, 10], "2026-08": [1, 1], "2026-06": [13, 65], "2026-05": [15, 75], "2026-04": [11, 55], "2026-03": [8, 40], "2026-02": [12, 60], "2026-01": [12, 60], "1y": [92, 450], "2y": [122, 598], "3y": [6, 30]}, "cd": [4, 1, 2, 3, 290]}, "國聯店": {"h": [39, 17, 27, 49, 435], "c": 300, "wt": 238, "r12": [22, 101, 1], "asp": {"口味茶香": 132, "服務態度": 81, "配料": 18, "甜度冰塊": 19, "電話線上點餐": 1, "價格": 7, "外送包裝": 3, "等候出餐": 11, "飲料做錯": 10, "環境衛生": 4}, "neg": {"口味茶香": 8, "服務態度": 11, "配料": 5, "等候出餐": 2, "甜度冰塊": 4, "飲料做錯": 1, "環境衛生": 2, "價格": 1}, "dr": {"紅烏龍": 17, "烏龍": 19, "綠茶": 12, "葡萄柚": 2, "柳橙": 25, "洛神": 14, "熟成紅茶": 2, "紅茶": 9, "鮮奶": 16, "黑糖": 1, "多多": 2, "百香": 1, "奶茶": 11, "奶蓋": 6, "梅": 6, "芋頭": 6, "芒果": 1, "青茶": 3, "冬瓜": 1, "寒天": 2, "鳳梨": 1}, "t": {"2026-11": [4, 19], "2026-10": [5, 21], "2026-09": [3, 15], "2026-08": [4, 20], "2026-06": [1, 5], "2026-05": [2, 10], "2026-02": [1, 5], "2026-01": [2, 6], "1y": [20, 74], "2y": [27, 102], "3y": [61, 276], "4y": [101, 463], "5y": [69, 322]}, "cd": [22, 8, 11, 28, 231]}, "花商店": {"h": [13, 2, 31, 67, 483], "c": 300, "wt": 216, "r12": [79, 384, 1], "asp": {"服務態度": 54, "口味茶香": 122, "配料": 13, "飲料做錯": 4, "價格": 5, "甜度冰塊": 10, "等候出餐": 4, "外送包裝": 3, "電話線上點餐": 1, "環境衛生": 1}, "neg": {"口味茶香": 1, "甜度冰塊": 1, "服務態度": 2}, "dr": {"洛神": 16, "紅烏龍": 14, "鮮奶": 7, "奶茶": 10, "烏龍": 14, "梅": 4, "奶蓋": 9, "綠茶": 8, "柳橙": 12, "百香": 2, "檸檬": 3, "芋頭": 2, "寒天": 3, "紅茶": 1, "冬瓜": 2, "芒果": 1, "冰沙": 1}, "t": {"2026-12": [2, 10], "2026-11": [6, 23], "2026-09": [3, 15], "2026-07": [1, 4], "2026-04": [1, 4], "2026-03": [1, 5], "2026-02": [22, 110], "2026-01": [43, 213], "1y": [105, 506], "2y": [21, 92], "3y": [67, 318], "4y": [28, 128]}, "cd": [8, 0, 8, 24, 260]}, "東華店": {"h": [16, 12, 7, 27, 390], "c": 300, "wt": 262, "r12": [14, 50, 5], "asp": {"口味茶香": 115, "配料": 24, "服務態度": 73, "飲料做錯": 17, "等候出餐": 6, "甜度冰塊": 11, "外送包裝": 3, "價格": 14, "電話線上點餐": 1, "環境衛生": 1}, "neg": {"等候出餐": 1, "配料": 8, "飲料做錯": 6, "口味茶香": 5, "甜度冰塊": 3, "服務態度": 7, "價格": 4, "電話線上點餐": 1}, "dr": {"可可": 2, "奶蓋": 8, "奶茶": 18, "芋頭": 9, "紅烏龍": 4, "烏龍": 6, "鮮奶": 25, "百香": 2, "冬瓜": 3, "洛神": 6, "紅茶": 2, "柳橙": 13, "檸檬": 3, "黑糖": 4, "寒天": 4, "綠茶": 5, "葡萄柚": 1, "鳳梨": 1, "青茶": 1}, "t": {"2026-11": [6, 26], "2026-10": [2, 6], "2026-05": [1, 4], "2026-02": [1, 5], "2026-01": [4, 9], "1y": [22, 75], "2y": [12, 37], "3y": [12, 53], "4y": [16, 63], "5y": [224, 1114]}, "cd": [15, 9, 4, 13, 259]}, "南埔店": {"h": [39, 8, 16, 33, 336], "c": 300, "wt": 246, "r12": [19, 68, 7], "asp": {"口味茶香": 140, "服務態度": 144, "甜度冰塊": 12, "價格": 5, "飲料做錯": 14, "配料": 10, "電話線上點餐": 1, "環境衛生": 2, "外送包裝": 1}, "neg": {"口味茶香": 7, "甜度冰塊": 8, "價格": 4, "服務態度": 11, "配料": 5, "環境衛生": 1, "飲料做錯": 1}, "dr": {"綠茶": 6, "梅": 1, "紅烏龍": 5, "烏龍": 5, "芋頭": 2, "檸檬": 1, "柳橙": 8, "寒天": 2, "黑糖": 2, "鮮奶": 7, "奶茶": 3, "百香": 1, "洛神": 2, "奶蓋": 1, "紅茶": 1}, "t": {"2026-11": [3, 11], "2026-10": [1, 5], "2026-09": [5, 18], "2026-08": [4, 8], "2026-07": [1, 5], "2026-06": [1, 5], "2026-04": [1, 5], "2026-03": [1, 1], "2026-02": [2, 10], "1y": [161, 776], "2y": [20, 77], "3y": [19, 66], "4y": [73, 333], "5y": [8, 40]}, "cd": [23, 7, 6, 15, 249]}, "中山慈濟店": {"h": [9, 2, 12, 13, 197], "c": 233, "wt": 172, "r12": [90, 442, 2], "asp": {"服務態度": 61, "口味茶香": 81, "環境衛生": 5, "等候出餐": 5, "配料": 10, "外送包裝": 3, "電話線上點餐": 3, "價格": 4, "飲料做錯": 3, "甜度冰塊": 12}, "neg": {"服務態度": 2, "外送包裝": 2, "配料": 1, "電話線上點餐": 3, "甜度冰塊": 1}, "dr": {"綠茶": 3, "梅": 1, "柳橙": 7, "紅烏龍": 5, "烏龍": 6, "洛神": 12, "鮮奶": 12, "奶茶": 11, "蜂蜜": 1, "青茶": 1, "奶蓋": 1, "寒天": 4, "黑糖": 2, "冰沙": 1, "百香": 1, "芋頭": 2, "紅茶": 1, "檸檬": 1}, "t": {"2026-09": [20, 100], "2026-08": [13, 61], "2026-07": [6, 30], "2026-06": [35, 175], "2026-05": [15, 75], "2026-04": [1, 1], "1y": [11, 36], "3y": [10, 48], "4y": [18, 81], "5y": [63, 307], "6y": [19, 86], "7y": [16, 65], "8y": [3, 11], "9y": [3, 10]}, "cd": [9, 2, 12, 13, 197]}, "太昌店": {"h": [0, 0, 5, 14, 38], "c": 57, "wt": 28, "r12": [4, 19, 0], "asp": {"口味茶香": 17, "服務態度": 9, "甜度冰塊": 3, "配料": 8, "外送包裝": 1, "飲料做錯": 3, "價格": 1}, "neg": {}, "dr": {"洛神": 1, "柳橙": 2, "寒天": 2, "檸檬": 1, "百香": 1, "蜂蜜": 1, "青茶": 1, "奶蓋": 2, "綠茶": 1, "鮮奶": 2, "芋頭": 2, "奶茶": 1}, "t": {"2026-11": [2, 9], "2026-10": [1, 5], "2026-03": [1, 5], "1y": [5, 24], "2y": [2, 9], "3y": [2, 9], "4y": [4, 20], "5y": [15, 71], "6y": [9, 45], "7y": [7, 27], "8y": [6, 24], "9y": [2, 9], "10y": [1, 4]}, "cd": [0, 0, 5, 14, 38]}, "中美店": {"h": [39, 5, 8, 14, 746], "c": 250, "wt": 142, "r12": [17, 38, 11], "asp": {"服務態度": 53, "配料": 7, "口味茶香": 63, "等候出餐": 6, "飲料做錯": 5, "價格": 5, "環境衛生": 3, "電話線上點餐": 1, "甜度冰塊": 1, "外送包裝": 1}, "neg": {"服務態度": 27, "等候出餐": 2, "價格": 3, "電話線上點餐": 1, "口味茶香": 4, "飲料做錯": 1}, "dr": {"奶蓋": 3, "紅烏龍": 5, "烏龍": 6, "芋頭": 1, "冰沙": 1, "紅茶": 1, "梅": 4, "柳橙": 4, "鮮奶": 5, "奶茶": 6, "洛神": 3, "葡萄柚": 1, "寒天": 3, "綠茶": 1, "青茶": 1}, "t": {"2026-11": [4, 10], "2026-10": [2, 2], "2026-09": [5, 8], "2026-08": [1, 1], "2026-07": [1, 1], "2026-06": [1, 5], "2026-05": [1, 5], "2026-04": [2, 6], "1y": [73, 312], "2y": [160, 740]}, "cd": [33, 3, 7, 5, 202]}, "台東中興總店": {"h": [58, 10, 54, 117, 1335], "c": 200, "wt": 119, "r12": [86, 407, 3], "asp": {"甜度冰塊": 8, "配料": 7, "口味茶香": 62, "服務態度": 17, "等候出餐": 3, "電話線上點餐": 3, "飲料做錯": 4, "環境衛生": 3, "外送包裝": 2, "價格": 2}, "neg": {"口味茶香": 4, "等候出餐": 2, "電話線上點餐": 2, "甜度冰塊": 4, "服務態度": 3, "價格": 2, "飲料做錯": 1, "外送包裝": 1, "環境衛生": 1}, "dr": {"紅烏龍": 13, "鮮奶": 6, "烏龍": 15, "黑糖": 2, "奶茶": 3, "洛神": 7, "紅茶": 2, "奶蓋": 3, "柳橙": 3, "冬瓜": 1, "檸檬": 1}, "t": {"2026-12": [1, 5], "2026-11": [16, 77], "2026-09": [10, 45], "2026-08": [4, 17], "2026-06": [2, 8], "2026-05": [1, 5], "2026-04": [44, 219], "2026-02": [5, 21], "2026-01": [3, 10], "1y": [51, 226], "2y": [63, 294]}, "cd": [12, 1, 5, 12, 170]}, "台東屈臣氏店": {"h": [78, 32, 75, 175, 2175], "c": 180, "wt": 145, "r12": [62, 238, 15], "asp": {"口味茶香": 62, "服務態度": 31, "甜度冰塊": 11, "配料": 17, "飲料做錯": 17, "等候出餐": 12, "電話線上點餐": 3, "價格": 4, "外送包裝": 3, "環境衛生": 1}, "neg": {"服務態度": 13, "等候出餐": 7, "口味茶香": 9, "電話線上點餐": 3, "飲料做錯": 4, "外送包裝": 3, "配料": 5, "環境衛生": 1, "甜度冰塊": 5, "價格": 1}, "dr": {"奶茶": 8, "紅烏龍": 23, "烏龍": 23, "紅茶": 3, "洛神": 17, "寒天": 5, "多多": 2, "奶蓋": 7, "梅": 3, "鮮奶": 7, "綠茶": 3, "柳橙": 6, "葡萄柚": 2, "冰沙": 2, "芒果": 1, "芋頭": 1, "冬瓜": 2, "檸檬": 2, "百香": 1}, "t": {"2026-12": [2, 9], "2026-11": [26, 113], "2026-10": [1, 5], "2026-09": [6, 26], "2026-08": [8, 26], "2026-07": [4, 10], "2026-06": [2, 6], "2026-05": [2, 7], "2026-04": [3, 10], "2026-03": [2, 3], "2026-02": [2, 8], "2026-01": [4, 15], "1y": [72, 293], "2y": [46, 186]}, "cd": [22, 13, 15, 26, 104]}, "台東新站店": {"h": [29, 7, 28, 63, 2006], "c": 180, "wt": 115, "r12": [82, 375, 4], "asp": {"服務態度": 26, "配料": 3, "口味茶香": 43, "甜度冰塊": 3, "價格": 2, "等候出餐": 4, "電話線上點餐": 2, "飲料做錯": 5, "外送包裝": 1}, "neg": {"服務態度": 6, "飲料做錯": 1, "外送包裝": 1, "電話線上點餐": 1}, "dr": {"洛神": 5, "紅烏龍": 8, "烏龍": 9, "奶蓋": 2, "熟成紅茶": 1, "紅茶": 3, "寒天": 1, "柳橙": 1, "奶茶": 3, "梅": 1, "鮮奶": 2, "檸檬": 1, "黑糖": 1}, "t": {"2026-12": [4, 15], "2026-11": [8, 38], "2026-09": [3, 10], "2026-08": [1, 4], "2026-07": [3, 11], "2026-06": [13, 64], "2026-05": [29, 142], "2026-04": [3, 13], "2026-03": [2, 8], "2026-02": [11, 55], "2026-01": [5, 15], "1y": [45, 199], "2y": [53, 223]}, "cd": [10, 2, 14, 29, 125]}, "台東卑南店": {"h": [67, 14, 44, 51, 592], "c": 180, "wt": 140, "r12": [23, 81, 8], "asp": {"服務態度": 42, "口味茶香": 58, "價格": 7, "甜度冰塊": 11, "電話線上點餐": 4, "飲料做錯": 10, "配料": 12, "等候出餐": 4, "外送包裝": 2}, "neg": {"服務態度": 19, "價格": 3, "口味茶香": 5, "甜度冰塊": 4, "配料": 4, "電話線上點餐": 3, "等候出餐": 3, "飲料做錯": 3, "外送包裝": 1}, "dr": {"紅烏龍": 13, "烏龍": 14, "綠茶": 3, "洛神": 14, "奶蓋": 5, "鮮奶": 9, "奶茶": 9, "柳橙": 4, "寒天": 4, "黑糖": 1, "青茶": 2}, "t": {"2026-12": [1, 5], "2026-11": [7, 21], "2026-09": [3, 10], "2026-08": [1, 1], "2026-07": [1, 1], "2026-06": [1, 1], "2026-05": [2, 10], "2026-04": [1, 5], "2026-03": [3, 14], "2026-02": [2, 8], "2026-01": [1, 5], "1y": [22, 81], "2y": [15, 40], "3y": [102, 447], "4y": [18, 90]}, "cd": [30, 5, 10, 6, 129]}, "台東商校店": {"h": [23, 13, 34, 63, 905], "c": 180, "wt": 116, "r12": [27, 102, 8], "asp": {"口味茶香": 57, "甜度冰塊": 10, "服務態度": 24, "價格": 5, "配料": 18, "環境衛生": 1, "等候出餐": 2, "飲料做錯": 4, "外送包裝": 1, "電話線上點餐": 1}, "neg": {"口味茶香": 4, "服務態度": 4, "價格": 1, "配料": 3, "等候出餐": 1}, "dr": {"洛神": 13, "奶茶": 7, "綠茶": 2, "奶蓋": 9, "紅茶": 3, "紅烏龍": 17, "烏龍": 18, "冬瓜": 2, "檸檬": 5, "鮮奶": 3, "梅": 2, "葡萄柚": 1, "寒天": 2, "黑糖": 1}, "t": {"2026-12": [1, 5], "2026-11": [2, 10], "2026-10": [2, 10], "2026-09": [1, 2], "2026-08": [4, 12], "2026-07": [2, 8], "2026-05": [1, 5], "2026-04": [7, 27], "2026-03": [1, 1], "2026-02": [3, 7], "2026-01": [3, 15], "1y": [96, 473], "2y": [20, 83], "3y": [37, 177]}, "cd": [9, 3, 6, 8, 154]}};
+// 評論明細（重點摘要為改寫，不複製原文、不含評論者姓名；原文請見來源連結）
+// 欄位：[平台, 門市, 日期, 星等(無則null), 情緒(1正/0中/-1負), 主題[], 提及品項[], 重點摘要, 來源連結(Google 地圖留空=門市頁)]
+const REVIEWS_RAW = [
+// ── 花蓮 東大門店 ──
+["Google 地圖","東大門店","2026-12",5,1,["口味茶香"],["奶蓋紅烏龍"],"朋友推薦來試，奶蓋紅烏龍（微糖少冰）夫妻都覺得好喝",""],
+["Google 地圖","東大門店","2026-11",3,-1,["做錯漏料"],["粉粿"],"點了加粉粿卻沒加，吸管也給成細的，期待落空",""],
+["Google 地圖","東大門店","2026-11",1,-1,["口味茶香"],["柳橙綠茶"],"認為柳橙綠茶非常難喝",""],
+["Google 地圖","東大門店","2026-11",1,-1,["等候出餐"],[],"嫌店員做飲料動作太慢",""],
+["Google 地圖","東大門店","2026-11",1,-1,["服務態度"],[],"櫃檯沒人，喊了很久才有人出來，店員看起來不太想接單",""],
+["Google 地圖","東大門店","2026-10",1,-1,["服務態度"],[],"反映店員態度不好",""],
+["Google 地圖","東大門店","2026-10",2,-1,["服務態度"],[],"認為服務態度需要加強",""],
+["Google 地圖","東大門店","2026-09",5,0,["服務態度","價格CP值"],["綠茶"],"店員臉色不好，但瓶裝綠茶 45 元很划算",""],
+["Google 地圖","東大門店","2026-07",1,-1,["服務態度","環境動線"],[],"尖峰時段團客擋住動線、有人插隊，反映後反被店員嘲笑，並說不是個案",""],
+["Google 地圖","東大門店","2026-07",5,1,["服務態度"],[],"稱讚店員非常親切",""],
+["Google 地圖","東大門店","2026-06",5,1,["口味茶香"],["仙渣紅烏龍","芋泥鮮奶","水果茶"],"仙渣紅烏龍很好喝，芋泥鮮奶和水果茶也不錯",""],
+["Google 地圖","東大門店","2026-06",5,1,["口味茶香"],["熟成紅茶"],"喜歡熟成紅茶，建議點無糖少冰",""],
+["Google 地圖","東大門店","2026-01",1,-1,["等候出餐","服務態度"],[],"前面七杯可以理解，但店員一杯一杯慢慢做、態度也差",""],
+["Google 地圖","東大門店","2026-01",1,-1,["口味茶香","分店落差"],["柳橙綠茶"],"和台東金崙店現榨的柳橙綠相比，這裡的柳橙汁味道差很多、茶也苦澀",""],
+["Google 地圖","東大門店","2026-01",1,-1,["口味茶香"],["脆梅青"],"脆梅青幾乎喝不出味道",""],
+["Google 地圖","東大門店","2026-01",5,1,["口味茶香"],["洛神寒天"],"花東才喝得到，愛上洛神加寒天",""],
+["Google 地圖","東大門店","2026-01",5,1,["口味茶香","等候出餐"],[],"好喝、出杯快，來花蓮必喝",""],
+// ── 花蓮 吉安店 ──
+["Google 地圖","吉安店","2026-12",5,1,["服務態度"],[],"大讚店員超級親切",""],
+["Google 地圖","吉安店","2026-12",5,1,["服務態度"],["蘋果系列"],"客人多時店員仍細心說明蘋果系列的差別",""],
+["Google 地圖","吉安店","2026-09",5,1,["服務態度","口味茶香"],[],"店員態度好，飲料好喝又消暑",""],
+["Google 地圖","吉安店","2026-08",1,-1,["服務態度","食安衛生"],[],"在櫃檯等很久沒人招呼；製茶區旁設有小孩遊戲區，有衛生疑慮",""],
+["Google 地圖","吉安店","2026-06",5,1,["服務態度","食安衛生"],[],"服務態度好、環境乾淨",""],
+["Google 地圖","吉安店","2026-06",5,1,["口味茶香"],["紅烏龍"],"推薦紅烏龍系列，花東必喝",""],
+["Google 地圖","吉安店","2026-05",5,1,["口味茶香"],["奶茶"],"茶香足、奶茶夠濃",""],
+["Google 地圖","吉安店","2026-05",5,1,["口味茶香"],["初鹿鮮奶茶"],"稱讚初鹿鮮奶茶",""],
+["Google 地圖","吉安店","2026-04",5,1,["口味茶香","分店落差"],["柳橙綠茶"],"喝過多家，認為吉安店柳橙綠最好喝、不會水水的",""],
+["Google 地圖","吉安店","1年前",2,-1,["甜度冰塊"],["紅烏龍"],"紅烏龍新鮮好喝，但冰塊多到快半杯",""],
+["Google 地圖","吉安店","1年前",1,-1,["服務態度","口味茶香"],["紅茶"],"店員站在後方洗手台用喊的點餐、態度差，紅茶喝起來像隔夜",""],
+["Google 地圖","吉安店","1年前",3,-1,["做錯漏料"],["珍奶加椰果"],"珍奶加椰果，回家發現沒有椰果",""],
+["Google 地圖","吉安店","2年前",3,0,["等候出餐"],[],"外送單和現場單同時處理造成卡單、排隊變長，建議優化流程",""],
+// ── 花蓮 國聯店 ──
+["Google 地圖","國聯店","2026-11",4,0,["配料","口味茶香"],["小芋圓","紅烏龍拿鐵"],"小芋圓外層偏糊，紅烏龍拿鐵偏水但仍有茶香",""],
+["Google 地圖","國聯店","2026-11",5,1,["服務態度"],["芋泥珠珠"],"店員主動祝生日快樂，很有人情味",""],
+["Google 地圖","國聯店","2026-10",5,1,["口味茶香","付款方式"],["葡萄柚綠茶"],"葡萄柚綠茶好喝，提醒結帳不能刷卡",""],
+["Google 地圖","國聯店","2026-10",3,-1,["口味茶香"],["柳橙綠茶"],"柳橙綠茶難喝到嚇一跳",""],
+["Google 地圖","國聯店","2026-08",5,1,["服務態度"],["洛神花茶","紅烏龍"],"老闆熱情介紹招牌洛神，另外買了整瓶紅烏龍",""],
+["Google 地圖","國聯店","2026-01",1,-1,["口味茶香"],[],"飲料淡得像水",""],
+["Google 地圖","國聯店","1年前",5,1,["服務態度","電話外送"],[],"外送平台遺失 17 杯飲料，老闆娘熱心處理並親自補送，非常感謝",""],
+["Google 地圖","國聯店","1年前",5,1,["等候出餐","口味茶香"],["黑糖珍珠鮮奶"],"出餐快，甜度剛好、珍珠軟Q",""],
+["Google 地圖","國聯店","1年前",1,-1,["配料"],["珍珠"],"嫌珍珠很難吃",""],
+["Google 地圖","國聯店","1年前",1,-1,["口味茶香"],["錫蘭紅茶","古早味紅茶"],"兩款紅茶都喝不太出茶味，非常失望",""],
+["Google 地圖","國聯店","1年前",1,-1,["服務態度"],[],"排隊順序產生誤會，店員回應敷衍",""],
+["Google 地圖","國聯店","1年前",2,-1,["分店落差","口味茶香"],["葡萄柚綠茶"],"中美店的葡萄柚綠很好喝，這家卻像水、幾乎沒葡萄柚味",""],
+["Google 地圖","國聯店","2年前",1,-1,["等候出餐","做錯漏料"],["奶蓋紅烏龍"],"點 4 杯沒有叫號，飲料一直先給後面的客人，最後退單",""],
+["Google 地圖","國聯店","2年前",1,-1,["口味茶香"],["柳橙綠茶"],"柳橙淡得像白開水，建議注意加水比例",""],
+["Google 地圖","國聯店","2年前",2,-1,["分店落差","配料"],["奶蓋紅烏龍"],"和池上店比，奶蓋少很多、烏龍有隔夜味",""],
+["Google 地圖","國聯店","2年前",1,-1,["做錯漏料","甜度冰塊"],["綠茶"],"微糖微冰做成多冰，講兩次還是做錯",""],
+["Google 地圖","國聯店","2年前",2,-1,["做錯漏料"],[],"點熱飲卻拿到上溫下冷的飲料",""],
+// ── 花蓮 花商店 ──
+["Google 地圖","花商店","2026-12",5,1,["口味茶香"],["洛神花茶","紅烏龍鮮奶茶"],"最愛洛神和紅烏龍鮮奶茶",""],
+["Google 地圖","花商店","2026-11",4,1,["服務態度"],[],"店員有耐心又親切",""],
+["Google 地圖","花商店","2026-09",5,1,["服務態度","配料"],["珍珠"],"店員態度好、珍珠好吃",""],
+["Google 地圖","花商店","2026-09",5,1,["口味茶香"],["洛神梅"],"洛神梅很適合夏天",""],
+["Google 地圖","花商店","2026-11",3,-1,["配料","分店落差"],["奶茶"],"不同店員給料量差很多，奶茶時常很淡",""],
+["Google 地圖","花商店","2026-11",1,-1,["營業資訊"],[],"官方 10 點營業，超過時間還沒開門，在高溫下等待",""],
+["Google 地圖","花商店","2026-02",5,0,["評論活動"],[],"評論內容提到「五星好評送保冷袋」",""],
+["Google 地圖","花商店","2026-02",5,1,["口味茶香"],["奶蓋紅烏龍"],"推薦奶蓋紅烏龍",""],
+["Google 地圖","花商店","2026-01",3,0,["口味茶香"],[],"第一次喝，覺得中規中矩",""],
+["Google 地圖","花商店","1年前",1,-1,["甜度冰塊","服務態度"],[],"要求去冰，店員卻回說加一點冰沒關係",""],
+["Google 地圖","花商店","1年前",3,-1,["分店落差"],["柳橙綠茶"],"柳橙綠不如吉安店好喝",""],
+["Google 地圖","花商店","1年前",1,-1,["電話外送","價格CP值"],[],"距離 800 公尺也不外送，還要收運費",""],
+["Google 地圖","花商店","2年前",1,-1,["營業資訊"],[],"表定 21:40 打烊，21:15 到店鐵門已拉下",""],
+["Google 地圖","花商店","3年前",1,-1,["分店落差"],["柳橙綠茶"],"柳橙綠品質很不穩定",""],
+["Google 地圖","花商店","3年前",1,-1,["做錯漏料"],["冬瓜檸檬"],"點冬瓜檸檬卻給古早味冬瓜",""],
+// ── 花蓮 東華店 ──
+["Google 地圖","東華店","2026-11",5,1,["口味茶香"],["可可奶蓋"],"可可奶蓋加 OREO 很好喝",""],
+["Google 地圖","東華店","2026-11",5,0,["付款方式"],["奶綠"],"奶綠不錯；提醒載具要自己說，店員不會主動問",""],
+["Google 地圖","東華店","2026-11",1,-1,["做錯漏料"],["布丁奶茶"],"剛買的布丁奶茶裡沒有布丁",""],
+["Google 地圖","東華店","2026-10",1,-1,["做錯漏料"],[],"抱怨點十次有九次做錯",""],
+["Google 地圖","東華店","2026-02",5,1,["服務態度","口味茶香"],["紅烏龍"],"在東華大學旁，品質好、店員客氣，多次回訪最愛紅烏龍",""],
+["Google 地圖","東華店","2026-01",1,-1,["做錯漏料"],["鮮奶茶"],"鮮奶茶沒加鮮奶，回去換時只直接補倒鮮奶、味道很淡",""],
+["Google 地圖","東華店","2026-01",1,-1,["營業資訊"],[],"傍晚六點到店卻沒開",""],
+["Google 地圖","東華店","2026-01",2,-1,["做錯漏料"],["百香雙Q"],"百香雙Q 回家才發現沒有珍珠也沒有椰果",""],
+["Google 地圖","東華店","2026-01",5,1,["配料"],["奶蓋"],"奶蓋給很多；鮮奶茶和純茶還可以",""],
+["Google 地圖","東華店","1年前",2,-1,["甜度冰塊","做錯漏料"],[],"點一分糖卻變成五分糖",""],
+["Google 地圖","東華店","1年前",1,-1,["配料"],["珍珠"],"珍珠是硬的",""],
+["Google 地圖","東華店","1年前",1,-1,["服務態度"],[],"店員說話太小聲，建議用麥克風",""],
+["Google 地圖","東華店","1年前",2,-1,["服務態度","付款方式"],[],"結帳時店員一手滑手機，還忘了找錢",""],
+["Google 地圖","東華店","1年前",3,-1,["甜度冰塊","分店落差"],[],"點微冰卻很多冰，認為品質要看是誰做的",""],
+["Google 地圖","東華店","1年前",1,-1,["做錯漏料","服務態度"],["珍珠拿鐵"],"店員聊天，拿鐵加珍珠忘了放珍珠",""],
+["Google 地圖","東華店","1年前",3,-1,["食安衛生"],[],"喝到滿是泡沫的茶，懷疑有洗碗精殘留，希望加強清洗",""],
+["Google 地圖","東華店","1年前",1,-1,["做錯漏料","口味茶香"],["鮮奶茶"],"點熱飲做成冷的，鮮奶茶很水",""],
+["Google 地圖","東華店","2年前",1,-1,["付款方式","服務態度"],[],"想刷載具被說沒有，買袋子也沒有發票",""],
+// ── 花蓮 南埔店 ──
+["Google 地圖","南埔店","2026-11",5,1,["服務態度"],[],"飲料好喝、店員服務好",""],
+["Google 地圖","南埔店","2026-11",1,-1,["服務態度"],[],"店員看到客人卻沒招呼點餐",""],
+["Google 地圖","南埔店","2026-09",5,1,["服務態度","等候出餐"],[],"店員動作迅速、態度佳，稱讚是難得的好員工",""],
+["Google 地圖","南埔店","2026-09",2,-1,["甜度冰塊","分店落差"],["脆梅綠茶"],"三分糖喝起來沒味道，認為只有老闆娘做的才好喝",""],
+["Google 地圖","南埔店","2026-09",1,-1,["做錯漏料","服務態度"],["芋圓"],"付了加芋圓的錢、標籤也有寫，最後卻沒加",""],
+["Google 地圖","南埔店","2026-08",1,-1,["甜度冰塊","口味茶香"],[],"冰塊稀釋過多、味道很淡",""],
+["Google 地圖","南埔店","2026-08",1,-1,["價格CP值"],[],"覺得很貴、沒有性價比",""],
+["Google 地圖","南埔店","2026-08",1,-1,["服務態度","做錯漏料"],["芋頭西米露"],"站在櫃檯沒人理，結帳後又被問要不要點餐，飲料也沒加糖",""],
+["Google 地圖","南埔店","2026-03",1,-1,["做錯漏料"],["柳橙寒天"],"點柳橙寒天卻沒有寒天",""],
+["Google 地圖","南埔店","1年前",3,-1,["甜度冰塊","做錯漏料"],[],"三杯去冰全部變成大冰",""],
+["Google 地圖","南埔店","1年前",1,-1,["做錯漏料"],["紅豆鮮奶茶","波霸奶茶"],"要求去珍珠卻加了珍珠；另一次點波霸奶茶卻沒波霸",""],
+["Google 地圖","南埔店","1年前",5,1,["服務態度"],["柳橙綠茶"],"老闆娘協助處理 205 瓶的大量訂購，值得信賴",""],
+["Google 地圖","南埔店","1年前",2,-1,["甜度冰塊"],[],"微冰快半杯冰，微糖又太甜",""],
+["Google 地圖","南埔店","1年前",1,-1,["食安衛生"],["珍珠鮮奶綠"],"飲料中發現鋼絲絨狀異物，擔心小孩誤食",""],
+["Google 地圖","南埔店","1年前",1,-1,["食安衛生"],[],"反映餐點裡有鋼絲球",""],
+["Google 地圖","南埔店","1年前",1,-1,["食安衛生","分店落差"],["柳橙綠茶"],"柳橙像過熟發酵，喝了幾口後拉肚子",""],
+["Google 地圖","南埔店","2年前",1,-1,["服務態度"],[],"家人來取預訂飲料，店員口氣很差",""],
+["Google 地圖","南埔店","2年前",2,-1,["價格CP值"],[],"國定連假沒有買五送一優惠",""],
+["Google 地圖","南埔店","3年前",1,-1,["服務態度"],[],"集點卡過期被撤掉，消費時從未被告知期限",""],
+// ── 花蓮 中山慈濟店 ──
+["Google 地圖","中山慈濟店","2026-09",5,0,["評論活動"],[],"評論內容提到「打卡送手提杯袋」",""],
+["Google 地圖","中山慈濟店","2026-09",5,1,["服務態度","口味茶香"],["紅烏龍"],"店員服務讚，紅烏龍好喝",""],
+["Google 地圖","中山慈濟店","2026-09",5,1,["口味茶香"],["台東洛神花茶"],"來花蓮一定要喝，台東洛神花茶好喝",""],
+["Google 地圖","中山慈濟店","2026-09",5,1,["口味茶香"],["初鹿鮮奶茶"],"初鹿鮮奶茶必喝",""],
+["Google 地圖","中山慈濟店","2026-08",1,-1,["營業資訊"],["柳橙綠茶","洛神花茶"],"點柳橙綠和洛神都說沒有",""],
+["Google 地圖","中山慈濟店","2026-04",1,-1,["營業資訊"],[],"Google 上的營業時間沒更新，10:30 仍未開門",""],
+["Google 地圖","中山慈濟店","1年前",1,-1,["做錯漏料","服務態度","電話外送"],["寒天"],"沒給袋子、吸管給錯、寒天沒加，打電話也沒人接",""],
+["Google 地圖","中山慈濟店","1年前",1,-1,["電話外送"],[],"電話連打兩天都沒人接",""],
+["Google 地圖","中山慈濟店","1年前",1,-1,["電話外送"],[],"外送等了一個多小時才被通知取消",""],
+["Google 地圖","中山慈濟店","3年前",3,-1,["口味茶香"],["鮮奶茶"],"珍珠普通，鮮奶茶太稀",""],
+["Google 地圖","中山慈濟店","5年前",3,-1,["食安衛生"],[],"飲料好喝，但喝到頭髮",""],
+// ── 花蓮 太昌店 ──
+["Google 地圖","太昌店","2026-11",4,0,["口味茶香","營業資訊"],[],"茶不太順口，但颱風天照常營業",""],
+["Google 地圖","太昌店","2026-10",5,1,["服務態度"],["洛神花茶"],"老闆夫婦很客氣，洛神花茶好喝",""],
+["Google 地圖","太昌店","2026-03",5,1,["配料"],["珍奶"],"珍珠給得大方又軟Q",""],
+["Google 地圖","太昌店","1年前",5,1,["口味茶香"],["柳橙綠茶"],"柳橙綠的柳橙汁新鮮現打",""],
+// ── 花蓮 中美店 ──
+["Google 地圖","中美店","2026-11",3,-1,["環境動線"],[],"付款窗口的設計對客人不太友善",""],
+["Google 地圖","中美店","2026-11",1,-1,["服務態度"],[],"態度很差，還會罵人",""],
+["Google 地圖","中美店","2026-10",1,-1,["服務態度"],[],"反映態度很差",""],
+["Google 地圖","中美店","2026-09",1,-1,["服務態度","付款方式"],[],"問問題被叫自己看菜單，要開統編也被拒",""],
+["Google 地圖","中美店","2026-09",3,-1,["服務態度"],["巧克力奶蓋"],"語氣不耐煩，有人坐在店內聊天；奶蓋外型與預期不同",""],
+["Google 地圖","中美店","2026-09",1,-1,["營業資訊","服務態度"],["紅烏龍"],"下午兩點紅烏龍就只剩兩杯，態度也差",""],
+["Google 地圖","中美店","2026-07",1,-1,["服務態度"],[],"認為服務態度是遇過最差的",""],
+["Google 地圖","中美店","2026-05",5,1,["口味茶香"],[],"認為是花蓮最好喝的叮哥",""],
+["Google 地圖","中美店","2026-04",1,-1,["服務態度"],[],"感覺店員不想做生意",""],
+["Google 地圖","中美店","1年前",3,-1,["做錯漏料"],["芋頭牛奶"],"芋頭牛奶的芋頭直接一坨放進杯裡沒打勻",""],
+["Google 地圖","中美店","1年前",1,-1,["等候出餐","服務態度"],[],"在櫃檯等 10～15 分鐘才有人理",""],
+["Google 地圖","中美店","1年前",3,-1,["價格CP值","服務態度"],["冰沙"],"冰沙自備杯不能折抵，店員不友善",""],
+["Google 地圖","中美店","1年前",4,0,["等候出餐"],["古早味紅茶"],"紅茶不錯，但人手不足、店員太累，建議多請人",""],
+["Google 地圖","中美店","1年前",1,-1,["服務態度"],[],"店員戴耳機講電話、不理客人",""],
+["Google 地圖","中美店","2年前",3,-1,["評論活動","口味茶香"],["柳橙"],"指出高評分是因「五星送環保袋」，柳丁喝起來過熟",""],
+["Google 地圖","中美店","2年前",1,-1,["營業資訊","服務態度"],["紅烏龍","西米露"],"八點已在收店、品項賣完，被店員瞪",""],
+// ── 台東 中興總店 ──
+["Google 地圖","台東中興總店","2026-11",5,1,["口味茶香"],["仙渣紅烏龍","蘋果紅烏龍","黑糖珍珠鮮奶"],"推薦仙渣紅烏龍、蘋果紅烏龍、黑糖珍珠鮮奶",""],
+["Google 地圖","台東中興總店","2026-11",5,1,["口味茶香"],["初鹿鮮奶茶"],"初鹿鮮奶茶奶味濃郁，令人驚艷",""],
+["Google 地圖","台東中興總店","2026-09",5,0,["評論活動","等候出餐"],[],"總店人比較多但一樣好喝，提到有活動時評論會送小禮物",""],
+["Google 地圖","台東中興總店","2026-09",1,-1,["電話外送","等候出餐"],[],"先電話預訂仍空等很久，飲料做好放旁邊沒通知",""],
+["Google 地圖","台東中興總店","2026-06",3,-1,["服務態度"],["紅烏龍"],"紅烏龍好喝，但櫃檯口氣不耐煩",""],
+["Google 地圖","台東中興總店","2026-04",5,1,["口味茶香"],["奶蓋紅烏龍"],"奶蓋紅烏龍很讚",""],
+["Google 地圖","台東中興總店","2026-02",1,-1,["口味茶香"],[],"覺得評價過高，不如超商飲料",""],
+["Google 地圖","台東中興總店","2026-01",2,-1,["口味茶香"],["紅烏龍"],"無糖紅烏龍茶湯苦澀",""],
+["Google 地圖","台東中興總店","1年前",1,-1,["做錯漏料","甜度冰塊"],["綠豆沙牛奶"],"少冰做成去冰，綠豆沙牛奶做成綠豆沙",""],
+["Google 地圖","台東中興總店","1年前",1,-1,["甜度冰塊"],[],"點微冰卻整杯都是冰塊",""],
+["Google 地圖","台東中興總店","1年前",1,-1,["價格CP值","付款方式"],[],"提醒會被多算錢，結帳要注意",""],
+["Google 地圖","台東中興總店","2年前",1,-1,["做錯漏料","電話外送"],[],"10 杯甜度做錯；先前外送等兩小時，催單才說忘了",""],
+["Google 地圖","台東中興總店","2年前",1,-1,["食安衛生"],[],"看到櫃檯內有小狗，質疑衛生管理",""],
+// ── 台東 屈臣氏店 ──
+["Google 地圖","台東屈臣氏店","2026-11",3,-1,["口味茶香"],["紅烏龍","古早味紅茶"],"紅烏龍尾韻偏澀、古早味紅茶偏水",""],
+["Google 地圖","台東屈臣氏店","2026-11",1,-1,["食安衛生"],[],"飲料裡發現棉線",""],
+["Google 地圖","台東屈臣氏店","2026-11",1,-1,["做錯漏料","價格CP值"],["波霸"],"沒有加波霸卻仍收了加料費",""],
+["Google 地圖","台東屈臣氏店","2026-11",5,1,["口味茶香"],["洛神寒天"],"洛神寒天酸甜不膩，喝得出用心熬煮",""],
+["Google 地圖","台東屈臣氏店","2026-10",5,1,["口味茶香"],["蘋果紅烏龍"],"本店特有的蘋果紅烏龍用兩顆新鮮蘋果現打，很喜歡",""],
+["Google 地圖","台東屈臣氏店","2026-08",1,-1,["服務態度","營業資訊"],[],"還沒到打烊時間，詢問時櫃檯店員裝作沒聽到",""],
+["Google 地圖","台東屈臣氏店","2026-08",2,-1,["口味茶香"],["多多綠"],"多多綠只喝得到養樂多味",""],
+["Google 地圖","台東屈臣氏店","2026-08",2,-1,["服務態度","等候出餐"],[],"飲料做好了卻沒叫客人、店員臉色差",""],
+["Google 地圖","台東屈臣氏店","2026-07",1,-1,["電話外送","服務態度"],[],"電話訂飲料等了快兩分鐘，說柳丁賣完後直接被掛電話",""],
+["Google 地圖","台東屈臣氏店","2026-06",2,-1,["付款方式"],[],"載具機器故障，無法列印也沒留下聯絡方式補登",""],
+["Google 地圖","台東屈臣氏店","2026-05",2,-1,["口味茶香","評論活動","付款方式"],["洛神花茶"],"洛神變淡；指出五星評論活動讓好評集中，購物袋費用未開發票",""],
+["Google 地圖","台東屈臣氏店","2026-04",1,-1,["做錯漏料"],["椰果"],"加點椰果但沒加",""],
+["Google 地圖","台東屈臣氏店","2026-03",1,-1,["等候出餐"],[],"點完餐沒有號碼牌，一群人站在店外乾等",""],
+["Google 地圖","台東屈臣氏店","2026-03",2,-1,["電話外送"],["珍奶"],"Uber 訂三杯珍奶全附細吸管，還得親自跑一趟拿",""],
+["Google 地圖","台東屈臣氏店","2026-01",2,-1,["做錯漏料"],["洛神寒天"],"一杯出現兩個錯：梅子漏加、寒天換成愛玉",""],
+// ── 台東 新站店 ──
+["Google 地圖","台東新站店","2026-12",5,1,["付款方式","口味茶香"],["奶蓋紅烏龍","洛神花茶"],"推薦奶蓋紅烏龍和洛神；提醒只收現金",""],
+["Google 地圖","台東新站店","2026-12",2,-1,["環境動線","服務態度"],[],"隔壁攤位很吵聽不清，店員不提高音量且臉色差",""],
+["Google 地圖","台東新站店","2026-11",5,1,["口味茶香"],["熟成紅茶","烏龍綠"],"熟成紅茶、烏龍綠微糖去冰都好喝",""],
+["Google 地圖","台東新站店","2026-11",5,1,["價格CP值","服務態度"],[],"在地飲料店，價格不貴又好喝、服務很棒",""],
+["Google 地圖","台東新站店","2026-09",3,-1,["電話外送","食安衛生"],["洛神寒天"],"洛神寒天好喝；但電話預訂到店仍要排隊結帳，櫃檯前有蒼蠅",""],
+["Google 地圖","台東新站店","2026-07",1,-1,["服務態度"],[],"快打烊時詢問能否點單，被店員翻白眼",""],
+["Google 地圖","台東新站店","2026-05",3,-1,["電話外送"],["珍奶"],"珍奶沒附粗吸管，查評論發現不是第一次",""],
+["Google 地圖","台東新站店","2026-01",1,-1,["電話外送","服務態度"],[],"外送到火車站，態度不佳又漏放吸管",""],
+["Google 地圖","台東新站店","1年前",1,-1,["做錯漏料"],["波霸"],"標籤寫加波霸 10 元，飲料卻沒加",""],
+["Google 地圖","台東新站店","1年前",1,-1,["付款方式"],[],"到現在還只收現金，很不方便",""],
+["Google 地圖","台東新站店","2年前",1,-1,["電話外送","服務態度"],[],"電話訂餐時店員態度很差，考慮向總公司反映",""],
+["Google 地圖","台東新站店","2年前",2,-1,["食安衛生"],[],"店外蒼蠅很多",""],
+// ── 台東 卑南店 ──
+["Google 地圖","台東卑南店","2026-11",1,-1,["服務態度"],[],"點餐店員口氣不好",""],
+["Google 地圖","台東卑南店","2026-11",2,-1,["服務態度"],[],"店員臉色差、不耐煩",""],
+["Google 地圖","台東卑南店","2026-11",1,-1,["付款方式","營業資訊"],[],"千元鈔找不開、找零全是一元硬幣，很多品項沒有",""],
+["Google 地圖","台東卑南店","2026-11",2,-1,["分店落差","口味茶香"],["紅烏龍"],"卑南店的茶很淡，認為傳廣店煮的茶比較好喝",""],
+["Google 地圖","台東卑南店","2026-09",3,-1,["口味茶香"],["綠茶"],"綠茶味淡又有點澀",""],
+["Google 地圖","台東卑南店","2026-09",2,-1,["營業資訊","服務態度"],[],"想點的都沒有，店員態度也不好",""],
+["Google 地圖","台東卑南店","2026-06",1,-1,["口味茶香"],["四季春"],"買 12 杯四季春，每杯都又苦又澀，懷疑茶煮壞了",""],
+["Google 地圖","台東卑南店","2026-03",5,1,["服務態度","付款方式"],[],"被多收 40 元，店員核對後主動轉帳退款並來電確認",""],
+["Google 地圖","台東卑南店","2026-02",3,0,["服務態度"],[],"飲品不錯，但服務禮貌待加強",""],
+["Google 地圖","台東卑南店","1年前",1,-1,["服務態度"],[],"兩位店員滑手機，沒有上前服務客人",""],
+["Google 地圖","台東卑南店","1年前",1,-1,["甜度冰塊"],["初鹿鮮奶茶"],"微糖微冰喝起來像全糖，冰塊半杯",""],
+["Google 地圖","台東卑南店","1年前",1,-1,["做錯漏料"],["柳橙寒天"],"柳橙寒天沒加寒天，回去只單獨補寒天",""],
+["Google 地圖","台東卑南店","2年前",1,-1,["食安衛生"],["黑糖珍珠鮮奶"],"黑糖珍珠鮮奶的鮮奶發臭",""],
+// ── 台東 商校店 ──
+["Google 地圖","台東商校店","2026-12",5,1,["服務態度","口味茶香","分店落差"],["洛神花茶","紅豆奶茶"],"洛神甜度剛好，比其他分店好喝，紅豆奶茶也讚",""],
+["Google 地圖","台東商校店","2026-10",5,1,["價格CP值"],["奶蓋綠茶"],"奶蓋綠茶好喝，價格比北部便宜",""],
+["Google 地圖","台東商校店","2026-09",2,-1,["口味茶香"],["紅茶"],"紅茶越來越苦",""],
+["Google 地圖","台東商校店","2026-08",1,-1,["服務態度"],[],"店員不耐煩、說話用吼的",""],
+["Google 地圖","台東商校店","2026-08",1,-1,["營業資訊","服務態度"],["紅茶","綠茶","奶茶"],"紅茶、綠茶、奶茶都沒了，詢問時店員很不耐煩",""],
+["Google 地圖","台東商校店","2026-07",3,-1,["口味茶香","服務態度"],["紅烏龍拿鐵"],"紅烏龍拿鐵沒什麼味道，店員臉色差",""],
+["Google 地圖","台東商校店","2026-04",1,-1,["做錯漏料","價格CP值"],["珍珠"],"收了珍珠的錢卻沒加",""],
+["Google 地圖","台東商校店","2026-04",5,1,["價格CP值","服務態度"],["紅烏龍"],"紅烏龍 30 元、自備杯折 5 元，有座位，店員親切",""],
+["Google 地圖","台東商校店","2026-04",2,-1,["口味茶香"],["奶蓋紅烏龍"],"奶蓋紅烏龍沒有紅烏龍香氣，茶澀味明顯",""],
+["Google 地圖","台東商校店","2026-03",1,-1,["分店落差","口味茶香"],[],"喝起來很稀，反而覺得台北分店好喝",""],
+["Google 地圖","台東商校店","2026-02",1,-1,["服務態度","等候出餐"],[],"等很久被無視，提醒後店員冷淡回應",""],
+["Google 地圖","台東商校店","1年前",2,-1,["食安衛生"],["布丁"],"布丁裡吃到硬塑膠片",""],
+["Google 地圖","台東商校店","1年前",3,-1,["口味茶香","分店落差"],["初鹿鮮奶茶"],"微糖微冰的初鹿鮮奶茶很水，其他分店不會這樣",""],
+// ── Dcard ──
+["Dcard","花蓮（東華）","2026-08",null,1,["口味茶香"],["洛神花茶"],"東華大學板新生攻略：提到叮哥是連鎖店，推洛神","https://www.dcard.tw/f/ndhu/p/262026920"],
+["Dcard","台東屈臣氏店","2025-08",null,1,["口味茶香"],["洛神梅"],"台東旅遊文：詢問在地人後點洛神梅微冰，覺得非常好喝","https://www.dcard.tw/f/talk/p/259463109"],
+["Dcard","台東新站店","2025-03",null,0,["口味茶香"],["紅烏龍"],"環島遊記：紅烏龍無糖少冰覺得還行，給 6.5/10 分","https://www.dcard.tw/f/travel/p/258205848"],
+["Dcard","台東","2025-10",null,1,["口味茶香","價格CP值"],["奶蓋紅烏龍"],"台東三天兩夜遊記：把叮哥列為必喝，點奶蓋紅烏龍 50 元","https://www.dcard.tw/f/travel/p/260138464"],
+["Dcard","台東","2025-03",null,1,["口味茶香"],["洛神寒天","洛神梅"],"台東美食文：推薦洛神寒天、洛神梅","https://www.dcard.tw/f/food/p/258173890"],
+["Dcard","台東","2025-01",null,1,["口味茶香"],["洛神花茶"],"台東輕旅行：行程結束一定要買杯叮哥洛神","https://www.dcard.tw/f/travel/p/257878785"],
+["Dcard","綠島","2025-08",null,0,["口味茶香"],["綠島限定款"],"綠島遊記：叮哥給 6.8 分，限定款主要為了拍照","https://www.dcard.tw/f/travel/p/259648555"],
+["Dcard","（未指定）","2025-06",null,0,["口味茶香","配料"],["洛神花茶"],"手搖板：覺得叮哥洛神還不錯，但不喜歡 QQ 配料","https://www.dcard.tw/f/boba/p/259212562"],
+["Dcard","（未指定）","2025-02",null,0,["營養資訊"],["奶茶","鮮奶茶"],"閒聊板：疑惑為何叮哥奶茶熱量比鮮奶茶低，希望資訊更清楚","https://www.dcard.tw/f/talk/p/257955890"],
+["Dcard","台東","2025-04",null,1,["口味茶香"],[],"都蘭遊記：推薦買炸雞配叮哥回民宿當宵夜","https://www.dcard.tw/f/travel/p/258671094"],
+["Dcard","台東","2023",null,1,["口味茶香","配料"],["初鹿鮮奶茶","復刻鮮奶茶"],"台東在地人推薦：用料實在、使用初鹿鮮奶，最愛隱藏版復刻鮮奶茶","https://www.dcard.tw/f/food/p/241077465"],
+// ── Instagram ──
+["Instagram","台東","2026-10",null,1,["口味茶香"],["蘋果紅烏龍","柳橙綠茶"],"介紹新品蘋果紅烏龍（兩顆蘋果現打，建議無糖），並稱讚水果茶整顆現榨","https://www.instagram.com/p/De_u8sRIQzO/"],
+["Instagram","綠島","2026-07",null,1,["口味茶香"],["海草蜂蜜蘆薈","海草雙Q"],"開箱綠島限定飲品海草蜂蜜蘆薈、海草雙Q，推薦遊客嘗試","https://www.instagram.com/p/DbIc5ruJf0V/"],
+["Instagram","台東","2025-06",null,1,["口味茶香"],["奶蓋紅烏龍","洛神梅"],"大推奶蓋紅烏龍，洛神梅也值得一試","https://www.instagram.com/p/DKmGG7pyC-j/"],
+["Instagram","台東金崙","2025-05",null,1,["口味茶香"],["柳橙綠茶"],"日本旅客在金崙分店喝鮮榨柳橙綠，覺得好喝","https://www.instagram.com/p/DJ7v2qpzrE4/"],
+["Instagram","台東","2023-03",null,1,["口味茶香"],["柳橙綠茶","洛神寒天","奶蓋紅烏龍"],"美食帳號推薦香丁柳橙綠茶、洛神寒天、奶蓋紅烏龍","https://www.instagram.com/p/CqUarV7L2xW/"],
+// ── 部落格／媒體 ──
+["部落格","台東","2026-04",null,1,["價格CP值","口味茶香"],["洛神花茶","葡萄柚綠茶","紅烏龍"],"推薦洛神、葡萄柚綠、鹿野紅烏龍，整體價格不貴","https://prosabrina.com/dinggo/"],
+["部落格","台東中興總店","2025-10",null,1,["口味茶香"],["奶蓋紅烏龍","四季雙Q"],"茶飲部落客造訪總店：認為同價位很難超越，品質穩定","https://www.hanyitea.tw/single-post/dinggo/"],
+["部落格","台中大里","2023-06",null,1,["口味茶香","服務態度"],["紅烏龍","初鹿鮮奶茶","洛神花茶"],"照店員推薦點，紅烏龍甘甜、鮮奶茶順口、洛神酸甜","https://shin.tw/dinggo-tea/"],
+["部落格","台北長春","2022-09",null,1,["口味茶香","等候出餐"],["紅烏龍","洛神花茶"],"台北分店味道與台東差異不大，但生意好需要等","https://blake.com.tw/blog/post/dingo-taipei"],
+["部落格","台東","2022-11",null,1,["價格CP值","口味茶香"],["洛神花茶","紅烏龍"],"價格比其他家便宜一些，洛神每天現煮","https://nash.tw/dinggo2022/"],
+["部落格","台南育德","2022-05",null,1,["口味茶香"],["柳橙綠茶","洛神梅"],"台南首店開幕介紹，果茶表現比預期好","https://travel.yam.com/article/127936"],
+["部落格","台東屈臣氏店","2021-09",null,1,["價格CP值"],["紅烏龍"],"瓶裝紅烏龍 50 元很便宜；提醒外縣市價格不同","https://wind.suzukihiro.tw/dinggo/"]
+];
+
+// Facebook 公開搜尋結果多為店家自己的貼文（非顧客評論），另列為「店家社群動態」
+const SOCIAL_POSTS = [
+  ["Facebook","太麻里店・大武店","2026-10","店家貼文：推出活動茶桶預訂（約 30／50 人份）","https://www.facebook.com/search/posts?q=%E5%8F%AE%E5%93%A5%E8%8C%B6%E9%A3%B2"],
+  ["Facebook","太麻里店","2026-11","店家貼文：與便當店合作，茶桶預訂 88 折","https://www.facebook.com/search/posts?q=%E5%8F%AE%E5%93%A5%E8%8C%B6%E9%A3%B2"],
+  ["Facebook","南埔店","—","店家貼文：急徵正職與晚班計時人員","https://www.facebook.com/search/posts?q=%E5%8F%AE%E5%93%A5%E8%8C%B6%E9%A3%B2"],
+  ["Facebook","台南南科店","—","店家貼文：公告每週一公休、外送買十送一","https://www.facebook.com/search/posts?q=%E5%8F%AE%E5%93%A5%E8%8C%B6%E9%A3%B2"],
+  ["Facebook","桃園中正店","—","店家貼文：新店開幕買一送一活動","https://www.facebook.com/search/posts?q=%E5%8F%AE%E5%93%A5%E8%8C%B6%E9%A3%B2"]
+];
+
+// 低分評論（1–3★、有文字）全部收錄；摘要為改寫，不含評論者姓名與店員外貌描述
+// [門市, 時間, 星等, 情緒, 主題[], 品項[], 重點摘要, 店家已回覆(1/0)]
+const LOW_A = [
+["東大門店","2026-11",3,-1,["做錯漏料"],["粉粿"],"點了加粉粿卻沒加，吸管也給成細的",0],
+["東大門店","2026-11",1,-1,["口味茶香"],["柳橙綠茶"],"認為是喝過最難喝的柳橙綠茶",0],
+["東大門店","2026-11",1,-1,["等候出餐"],[],"嫌店員做飲料動作太慢",0],
+["東大門店","2026-11",1,-1,["服務態度"],[],"櫃檯沒人，進去喊很久才有人來，接單意願低",0],
+["東大門店","2026-10",1,-1,["服務態度"],[],"店員態度不佳",0],
+["東大門店","2026-10",2,-1,["服務態度"],[],"服務態度需要加強",0],
+["東大門店","2026-07",1,-1,["服務態度","環境動線"],[],"團客擋住動線、有人插隊，反映後店員反而碎念嘲笑，並說不是個案",0],
+["東大門店","2026-01",1,-1,["等候出餐","服務態度"],[],"前面七杯可以等，但店員做得很慢、態度也差",0],
+["東大門店","2026-01",1,-1,["口味茶香"],["脆梅青"],"脆梅青完全沒有味道",0],
+["東大門店","2026-01",1,-1,["口味茶香","分店落差"],["柳橙綠茶"],"和台東金崙店現榨的相比，柳橙汁味道差很多、茶又苦澀",0],
+["東大門店","2026-01",1,-1,["等候出餐","做錯漏料"],[],"先點單卻乾等很久，飲料一直先給後面的客人",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"詢問點餐兩次，店員才不悅地回「等一下」",0],
+["東大門店","1年前",1,-1,["服務態度","營業資訊"],["配料"],"沒提醒要等很久，還沒打烊配料就全沒了，態度也差",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"服務態度差",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"兩位店員態度都很差",0],
+["東大門店","1年前",1,-1,["營業資訊"],[],"表定 21:30 打烊，20:55 到店就被告知要收店",0],
+["東大門店","1年前",1,-1,["服務態度","等候出餐","環境動線"],[],"音樂太大聲，店員進內場很久讓客人等，出來又臭臉",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"店員愛理不理，購買體驗很差",0],
+["東大門店","1年前",1,-1,["付款方式"],["脆梅四季青","茉莉綠茶"],"提醒結帳時會被多收錢",0],
+["東大門店","1年前",2,-1,["等候出餐","做錯漏料","服務態度"],[],"等很久還做錯，做錯也不承認",0],
+["東大門店","1年前",1,-1,["等候出餐"],[],"人力不足卻接太多單",0],
+["東大門店","1年前",1,-1,["營業資訊"],[],"表定 21:30 打烊，21:16 到店已說關門",0],
+["東大門店","1年前",1,-1,["等候出餐"],[],"點一杯飲料等很久，動作很慢",0],
+["東大門店","1年前",1,-1,["環境動線","付款方式"],["古早味紅茶"],"音樂太大聲聽不清點單，兩杯紅茶想收 120 元",0],
+["東大門店","1年前",1,-1,["口味茶香","分店落差"],[],"和台東比起來喝起來很水",0],
+["東大門店","1年前",1,-1,["電話外送"],[],"封膜沒封好，搭火車時飲料灑到鄰座，已經是第二次",0],
+["東大門店","1年前",1,-1,["付款方式"],[],"找零金額有爭議，店內沒有監視器可以查證",0],
+["東大門店","1年前",1,-1,["做錯漏料"],["珍珠"],"店員說都記得，結果沒放珍珠，錢照收",0],
+["東大門店","1年前",1,-1,["做錯漏料"],["波霸"],"該加的波霸沒加，錢還是照算",1],
+["東大門店","1年前",1,-1,["做錯漏料","甜度冰塊","服務態度"],[],"去冰卻一堆冰塊、品項也做錯，態度很差",0],
+["東大門店","1年前",1,-1,["甜度冰塊","環境動線"],[],"去冰結果半杯冰塊；門口一直有人抽菸",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"店員服務態度很差",0],
+["東大門店","2年前",3,-1,["配料","分店落差"],["奶蓋紅烏龍"],"奶蓋比台東少，價錢卻一樣",0],
+["東大門店","2年前",2,-1,["服務態度"],[],"飲料好喝，但店員態度不佳",0],
+["東大門店","2年前",3,0,["配料"],["芋頭西米露"],"芋頭西米露好喝，但珍珠太硬、椰果太甜",0],
+["東大門店","2年前",1,-1,["服務態度"],[],"店員口氣很差",0],
+["東大門店","2年前",1,-1,["付款方式"],["芒果冰沙"],"第一次買芒果冰沙加購袋子，對金額有疑問",0],
+["東大門店","2年前",1,-1,["口味茶香"],["四季雙Q"],"四季雙Q 又苦又澀",0],
+["東大門店","2年前",3,-1,["口味茶香"],["紅豆鮮奶茶"],"紅豆有燒焦味",0],
+["東大門店","2年前",3,0,["付款方式"],[],"只說明只收現金、可用電子載具",0],
+["東大門店","3年前",1,-1,["服務態度"],[],"店員用丟的給杯子，臉色難看",0],
+["東大門店","3年前",1,0,["服務態度"],["冬瓜青茶"],"提到店員態度很好（評論被截斷，給一星原因不明）",0],
+["東大門店","3年前",3,0,["口味茶香"],["洛神花茶"],"內容是在介紹洛神花茶的特色",0],
+["東大門店","3年前",1,-1,["做錯漏料","付款方式","電話外送"],["蜂蜜蘆薈"],"飲料做錯又找錯錢，打電話反映後處理方式讓人不滿",0],
+["東大門店","3年前",3,0,["甜度冰塊"],[],"好喝，但微冰的量像正常冰",0],
+["東大門店","3年前",1,-1,["口味茶香","食安衛生"],["柳橙"],"柳橙有過熟的酸味",0],
+["東大門店","3年前",1,-1,["服務態度"],[],"認為態度非常差",0],
+["東大門店","3年前",1,-1,["等候出餐","營業資訊"],[],"品項不能做也不說，白等十幾分鐘",0],
+["東大門店","1年前",1,-1,["服務態度","口味茶香","食安衛生"],["鮮奶茶"],"鮮奶茶比別家分店淡，沒核對品項，制服髒汙讓人擔心衛生",0],
+["東大門店","3年前",3,1,["口味茶香"],["柳橙綠茶"],"飲料品質不錯，柳橙綠推薦微糖",0],
+["東大門店","3年前",1,-1,["服務態度","等候出餐"],[],"站在櫃檯五分鐘，店員先泡自己的飲料才理客人",0],
+["東大門店","3年前",1,-1,["營業資訊"],[],"不接單也不提早說，白白浪費時間",0],
+["東大門店","3年前",3,-1,["口味茶香"],["四季春青茶"],"照推薦點四季春青茶，很澀",0],
+["東大門店","3年前",1,-1,["服務態度","營業資訊"],["芋頭"],"在門口等很久沒人招呼，一早芋頭就沒了",0],
+["東大門店","1年前",1,-1,["服務態度"],[],"一進門點餐就感受到不好的態度",0],
+["東大門店","3年前",1,-1,["付款方式","服務態度"],[],"沒先詢問載具就印了發票",0],
+["東大門店","3年前",2,-1,["口味茶香"],["葡萄柚綠茶"],"葡萄柚綠加蜂蜜味道很淡，不像記憶中的叮哥",1]
+];
+
+const LOW_B = [
+["吉安店","2026-08",1,-1,["服務態度","食安衛生"],[],"客人站在櫃檯沒人招呼；製茶區旁設小孩遊戲區，邊做飲料邊顧小孩，有衛生疑慮",1],
+["吉安店","1年前",2,-1,["甜度冰塊"],["紅烏龍"],"紅烏龍新鮮好喝，但冰塊多到半杯",0],
+["吉安店","1年前",1,-1,["服務態度","口味茶香"],["紅茶"],"店員站在後方洗手台用喊的點餐、態度差，紅茶像隔夜",0],
+["吉安店","1年前",3,-1,["做錯漏料"],["珍奶加椰果"],"珍奶加椰果，回家發現只有珍珠沒有椰果",1],
+["吉安店","2年前",1,-1,["營業資訊"],[],"營業時間內卻沒有營業",1],
+["吉安店","2年前",1,-1,["服務態度"],[],"態度非常差，不會再去",1],
+["吉安店","2年前",3,0,["等候出餐"],[],"外送與現場單分工不順，前面的單還沒做完又一直卡單，建議優化流程",1],
+["國聯店","2026-10",3,-1,["口味茶香"],["柳橙綠茶"],"柳橙綠茶難喝到嚇一跳",0],
+["國聯店","2026-01",1,-1,["口味茶香"],[],"飲料淡得像水",0],
+["國聯店","1年前",1,-1,["配料"],["珍珠"],"珍珠很難吃",0],
+["國聯店","1年前",1,-1,["口味茶香"],["錫蘭紅茶","古早味紅茶"],"兩款紅茶都沒什麼茶味",0],
+["國聯店","1年前",1,-1,["服務態度"],[],"加買時被說插隊，反映後店員回應敷衍",0],
+["國聯店","2年前",2,-1,["做錯漏料"],[],"再三強調要熱飲，拿到卻上溫下冷",0],
+["國聯店","2年前",1,-1,["等候出餐","做錯漏料"],["奶蓋紅烏龍"],"點 4 杯沒叫號，飲料一直先給後面的客人，最後退單",0],
+["國聯店","2年前",1,-1,["口味茶香"],["柳橙綠茶"],"柳橙淡得像白開水，請注意加水比例",0],
+["國聯店","2年前",2,-1,["配料","分店落差","口味茶香"],["奶蓋紅烏龍"],"和池上店相比奶蓋少，烏龍有隔夜茶味",0],
+["國聯店","1年前",2,-1,["分店落差","口味茶香"],["葡萄柚綠茶"],"中美店的葡萄柚綠很好喝，這家卻像水",1],
+["國聯店","2年前",1,-1,["做錯漏料","服務態度"],["紅豆鮮奶"],"點紅豆鮮奶，店員沒說明就加了珍珠",1],
+["國聯店","2年前",1,-1,["做錯漏料","甜度冰塊"],["綠茶"],"微糖微冰做成多冰，講兩次還是做錯",1],
+["國聯店","2年前",3,-1,["配料","分店落差"],["奶蓋紅烏龍"],"奶蓋只有台東叮哥的三分之一",1],
+["國聯店","2年前",3,-1,["營業資訊"],[],"週日晚上 9 點就打烊，提醒大家注意",1],
+["國聯店","2年前",3,-1,["做錯漏料"],["紅烏龍拿鐵","西米露"],"紅烏龍拿鐵好喝，但要加的西米露沒加",1],
+["國聯店","1年前",1,-1,["服務態度"],[],"抱怨過去的員工教育與老闆處理方式，並提到門市已更換業主",1],
+["國聯店","3年前",2,-1,["口味茶香"],["紅豆鮮奶茶"],"紅豆有燒焦味",0],
+["國聯店","3年前",1,-1,["服務態度","營業資訊"],["仙楂紅烏龍"],"晚班店員態度差，沒有仙楂紅烏龍還回話不客氣",1],
+["國聯店","3年前",2,-1,["營業資訊"],[],"表定 22:00 打烊卻提早關門",1],
+["國聯店","3年前",1,-1,["服務態度"],[],"店員閒著卻不理人，在旁邊喝飲料",1],
+["國聯店","3年前",1,-1,["食安衛生"],["柳橙綠茶"],"柳橙綠茶裡喝到頭髮和螞蟻",1],
+["國聯店","4年前",1,-1,["服務態度","食安衛生"],[],"態度差，飲料裡有蒼蠅",0],
+["國聯店","4年前",3,0,["口味茶香"],[],"花蓮在地飲料店，味道不差",0],
+["國聯店","4年前",3,-1,["做錯漏料","服務態度"],[],"要七分糖卻做成一分糖，店員態度冷淡",0],
+["國聯店","4年前",1,-1,["口味茶香"],["柳橙綠茶","鮮奶茶"],"柳丁綠和鮮奶茶都像加了很多水",0],
+["國聯店","4年前",2,-1,["服務態度","做錯漏料","甜度冰塊"],["初鹿鮮奶綠","洛神寒天"],"半糖喝起來像無糖，洛神寒天做成洛神花茶，點餐態度不佳",0],
+["國聯店","1年前",1,-1,["電話外送"],[],"自帶杯的蓋子沒蓋好，拿上車時杯子掉落",0],
+["國聯店","4年前",3,-1,["配料"],["小珍珠"],"小珍珠結成一團、軟硬不均，品質時好時壞",0],
+["國聯店","4年前",1,-1,["服務態度"],[],"雨天想借衛生紙擦眼鏡，店員大聲拒絕",0],
+["國聯店","4年前",1,-1,["甜度冰塊","口味茶香"],["芋頭鮮奶"],"去冰卻加水，影響品質",0],
+["國聯店","4年前",2,0,["口味茶香"],[],"覺得還行",0],
+["國聯店","4年前",1,-1,["價格CP值","口味茶香"],[],"覺得不好喝又貴",0],
+["國聯店","5年前",1,-1,["口味茶香","分店落差"],["巧克力奶茶"],"無糖巧克力奶茶很水，和其他分店不同",0],
+["國聯店","5年前",1,-1,["付款方式"],[],"說要用載具還是被印出發票",0],
+["國聯店","5年前",1,-1,["口味茶香"],["鮮奶茶"],"鮮奶茶喝起來像奶精",0],
+["國聯店","5年前",1,-1,["口味茶香"],["鮮奶茶"],"一群朋友都覺得鮮奶茶喝起來像奶精",0],
+["花商店","2026-11",3,-1,["配料","分店落差"],["奶茶"],"不同店員給料量差很多，奶茶常常很淡",0],
+["花商店","2026-11",1,-1,["營業資訊"],[],"官方 10 點營業，超過時間還沒開門，在高溫中等待",0],
+["花商店","2026-01",3,0,["口味茶香"],[],"第一次喝，覺得中規中矩",0],
+["花商店","1年前",1,-1,["口味茶香"],["綠豆沙"],"對綠豆沙品質不滿",0],
+["花商店","1年前",1,-1,["甜度冰塊","服務態度"],[],"要求去冰，店員卻說加一點冰沒關係",0],
+["花商店","1年前",3,-1,["分店落差"],["柳橙綠茶"],"柳橙綠不如吉安店（吉安一杯用三顆柳橙）",0],
+["花商店","2年前",3,-1,["營業資訊"],[],"去了兩次都沒開",0],
+["花商店","2年前",1,-1,["營業資訊"],[],"表定 21:40 打烊，21:15 鐵門已拉下",0],
+["花商店","2年前",3,0,["口味茶香"],["洛神花茶"],"特地買花東才有的品牌，洛神微酸",0],
+["花商店","3年前",3,0,["口味茶香"],[],"覺得還行",0],
+["花商店","3年前",1,-1,["分店落差"],["柳橙綠茶"],"柳橙綠品質很不穩定",0],
+["花商店","3年前",1,-1,["做錯漏料"],["冬瓜檸檬"],"點冬瓜檸檬卻給古早味冬瓜",0],
+["花商店","1年前",1,-1,["電話外送","價格CP值"],[],"800 公尺也不外送，還要收運費",0],
+["花商店","4年前",3,-1,["口味茶香","食安衛生"],["柳橙綠茶"],"柳丁過熟、不夠新鮮",0]
+];
+
+const LOW_C = [
+["東華店","2026-11",1,-1,["做錯漏料"],["布丁奶茶"],"剛買的布丁奶茶裡沒有布丁",1],
+["東華店","2026-10",1,-1,["做錯漏料"],[],"抱怨點十次有九次品項做錯",0],
+["東華店","2026-01",1,-1,["做錯漏料","口味茶香"],["鮮奶茶"],"鮮奶茶沒加鮮奶，回去換時只直接補倒鮮奶，味道很淡",0],
+["東華店","2026-01",1,-1,["營業資訊"],[],"傍晚六點到店卻沒開",0],
+["東華店","2026-01",2,-1,["做錯漏料"],["百香雙Q"],"百香雙Q 回家發現沒有珍珠也沒有椰果",1],
+["東華店","1年前",2,-1,["甜度冰塊","做錯漏料"],[],"點一分糖卻變成五分糖",1],
+["東華店","1年前",1,-1,["配料"],["珍珠"],"珍珠是硬的",0],
+["東華店","1年前",1,-1,["服務態度"],[],"店員說話太小聲，建議用麥克風",0],
+["東華店","1年前",2,-1,["服務態度","付款方式"],[],"結帳時店員一手滑手機，還忘了找錢",0],
+["東華店","1年前",3,-1,["甜度冰塊","分店落差"],[],"微冰卻很多冰，品質要看是誰做的",0],
+["東華店","1年前",1,-1,["做錯漏料","服務態度"],["珍珠拿鐵"],"兩位店員聊天，拿鐵加珍珠忘了放珍珠",1],
+["東華店","1年前",2,-1,["口味茶香"],["鮮奶茶"],"鮮奶茶很水",0],
+["東華店","1年前",3,-1,["食安衛生"],[],"茶滿是泡沫，喝起來像洗碗精殘留，希望加強清洗",0],
+["東華店","2年前",2,-1,["做錯漏料"],["珍珠鮮奶茶"],"珍珠鮮奶茶被做成珍珠奶茶，仍收鮮奶茶的價錢",0],
+["東華店","2年前",1,-1,["口味茶香"],["鮮奶茶"],"鮮奶茶淡得像水",0],
+["東華店","2年前",1,-1,["做錯漏料"],["珍珠"],"加珍珠的錢有算，回家卻沒有珍珠",0],
+["東華店","1年前",1,-1,["做錯漏料","口味茶香"],["鮮奶茶"],"點熱飲做成冷的，鮮奶茶很水",0],
+["東華店","2年前",2,-1,["口味茶香"],["柳橙綠茶"],"好喝，但質疑柳橙綠不是現榨",0],
+["東華店","2年前",1,-1,["食安衛生"],[],"用叮哥方瓶回購時，對店員製作過程有疑慮（評論被截斷）",0],
+["東華店","2年前",1,-1,["服務態度","付款方式"],[],"講話態度差，想用載具被說沒有，買袋子沒有發票",0],
+["東華店","3年前",1,-1,["服務態度","做錯漏料"],["珍珠"],"結帳口氣很兇、不耐煩，加珍珠卻給細吸管",1],
+["東華店","1年前",2,-1,["做錯漏料","甜度冰塊"],[],"點微冰卻拿到中冰",0],
+["東華店","4年前",1,-1,["電話外送"],[],"杯蓋蓋不緊",0],
+["東華店","4年前",2,-1,["做錯漏料"],[],"兩杯飲料都做錯",0],
+["東華店","4年前",1,-1,["電話外送","等候出餐","服務態度"],["百香雙Q"],"電話預訂到店卻還沒做，珍珠沒好也不主動處理",1],
+["東華店","5年前",3,0,["等候出餐"],["瓶裝水果茶"],"冷凍水果卡在瓶裡拿不出來，等了很久（語氣幽默）",1],
+["南埔店","2026-11",1,-1,["服務態度"],[],"店員看到客人卻沒招呼點餐",0],
+["南埔店","2026-09",2,-1,["甜度冰塊","分店落差"],["脆梅綠茶"],"三分糖喝起來沒味道，認為只有老闆娘做的才好喝",0],
+["南埔店","2026-09",1,-1,["做錯漏料","服務態度"],["芋圓"],"付了加芋圓的錢、標籤也有寫，最後沒加；店員不耐煩",0],
+["南埔店","2026-08",1,-1,["甜度冰塊","口味茶香"],[],"冰塊稀釋過多、味道很淡",0],
+["南埔店","2026-08",1,-1,["價格CP值"],[],"很貴、沒有性價比",0],
+["南埔店","2026-08",1,-1,["服務態度","做錯漏料"],["芋頭西米露"],"站在櫃檯沒人理，結帳後又被問要不要點餐，飲料沒加糖",0],
+["南埔店","2026-03",1,-1,["做錯漏料"],["柳橙寒天"],"柳橙寒天沒有寒天",0],
+["南埔店","1年前",3,-1,["甜度冰塊","做錯漏料"],[],"三杯去冰全部變成大冰",0],
+["南埔店","1年前",1,-1,["做錯漏料"],["紅豆鮮奶茶","波霸奶茶"],"要求去珍珠卻加了珍珠；另一次點波霸奶茶卻沒波霸",0],
+["南埔店","1年前",2,-1,["甜度冰塊"],[],"微冰快半杯冰，微糖又太甜",0],
+["南埔店","1年前",1,-1,["食安衛生"],["珍珠鮮奶綠"],"飲料中發現鋼絲絨狀異物，擔心小孩誤食",0],
+["南埔店","1年前",2,-1,["做錯漏料"],["百香雙Q"],"百香雙Q 沒有珍珠也沒有椰果",0],
+["南埔店","1年前",1,-1,["食安衛生"],[],"餐點裡有鋼絲球",0],
+["南埔店","2年前",1,-1,["做錯漏料"],["初鹿鮮奶綠"],"兩杯飲料其中一杯有問題（評論被截斷）",0],
+["南埔店","2年前",1,-1,["服務態度"],[],"家人來取預訂飲料，店員口氣很差",0],
+["南埔店","2年前",2,-1,["價格CP值"],[],"國定連假沒有買五送一",1],
+["南埔店","3年前",1,-1,["服務態度"],[],"集點卡過期被撤掉，消費時從未被告知期限",0],
+["南埔店","3年前",2,-1,["口味茶香"],["綠茶"],"無糖綠茶每次都很澀",0],
+["南埔店","3年前",1,-1,["服務態度"],[],"客人不多，店員態度仍然很差",0],
+["南埔店","3年前",1,-1,["口味茶香","分店落差"],["初鹿鮮奶茶"],"初鹿鮮奶茶淡得像水，和其他分店差很多",0],
+["南埔店","3年前",1,-1,["服務態度"],[],"服務態度很差，員工訓練待加強",0],
+["南埔店","3年前",1,-1,["付款方式","甜度冰塊"],[],"一再說要載具仍給發票，去冰也有不少冰塊",0],
+["南埔店","3年前",1,-1,["服務態度"],[],"點餐人員很不耐煩",0],
+["南埔店","1年前",1,-1,["食安衛生","分店落差"],["柳橙綠茶"],"柳橙像過熟發酵，喝幾口後拉肚子",0],
+["南埔店","4年前",2,-1,["價格CP值"],[],"價格不親民",1],
+["南埔店","4年前",1,-1,["做錯漏料"],["芋頭西米露"],"說糖是固定的，兩杯卻完全沒甜味，一杯 75 元",1],
+["南埔店","4年前",1,-1,["服務態度"],[],"整體評價不好",1],
+["南埔店","4年前",2,-1,["口味茶香"],[],"過年忙碌時飲料品質變差",0],
+["南埔店","4年前",1,-1,["服務態度","做錯漏料"],["仙草奶凍"],"態度差，加椰果的錢算了卻沒加",1]
+];
+
+const LOW_D = [
+["中山慈濟店","2026-08",1,-1,["營業資訊"],["柳橙綠茶","洛神花茶"],"點柳橙綠和洛神都說沒有",0],
+["中山慈濟店","2026-04",1,-1,["營業資訊"],[],"Google 營業時間沒更新，10:30 仍未開門",0],
+["中山慈濟店","1年前",1,-1,["做錯漏料","服務態度","電話外送"],["寒天"],"沒給袋子、吸管給錯、寒天沒加，打電話也沒人接",0],
+["中山慈濟店","1年前",1,-1,["電話外送"],[],"電話連打兩天都沒人接",0],
+["中山慈濟店","1年前",1,-1,["電話外送"],[],"外送等了一個多小時才被通知取消",0],
+["中山慈濟店","3年前",3,-1,["口味茶香"],["鮮奶茶"],"珍珠普通，鮮奶茶太稀",0],
+["中山慈濟店","4年前",1,-1,["甜度冰塊"],[],"冰塊太多",1],
+["中山慈濟店","4年前",3,-1,["口味茶香"],["初鹿鮮奶茶"],"初鹿鮮奶茶微糖微冰，奶茶味很淡",1],
+["中山慈濟店","5年前",3,-1,["服務態度"],[],"店員對熟客有說有笑，輪到自己就沒耐心、沒說謝謝",1],
+["中山慈濟店","5年前",3,-1,["食安衛生"],[],"飲料好喝，但喝到頭髮",1],
+["中山慈濟店","6年前",3,-1,["服務態度","營業資訊"],["柳橙綠茶"],"店員態度令人失望，連續三天都點不到柳橙綠",0],
+["中山慈濟店","6年前",1,-1,["口味茶香"],["柳橙檸檬"],"柳橙檸檬酸到比檸檬汁還酸",0],
+["中山慈濟店","7年前",1,-1,["服務態度"],[],"店員態度很差",0],
+["中山慈濟店","9年前",3,0,["口味茶香"],[],"覺得普通，像一般連鎖手搖店",0],
+["中山慈濟店","1年前",1,-1,["食安衛生"],["紅豆"],"買兩次紅豆兩次都酸掉",0],
+["中山慈濟店","9年前",3,0,["口味茶香"],[],"覺得中規中矩",0],
+["中美店","2026-11",3,-1,["環境動線"],[],"付款窗口的設計對客人不太友善",0],
+["中美店","2026-11",1,-1,["服務態度"],[],"態度非常差，還會罵人",1],
+["中美店","2026-10",1,-1,["服務態度"],[],"態度很差",0],
+["中美店","2026-09",1,-1,["服務態度","付款方式"],[],"問問題被叫自己看菜單，要開統編也被拒",0],
+["中美店","2026-09",1,-1,["服務態度"],[],"態度很差",0],
+["中美店","2026-09",3,-1,["服務態度"],["巧克力奶蓋"],"語氣不耐煩，有人坐在店裡聊天；奶蓋外型與預期不同",0],
+["中美店","2026-09",2,-1,["服務態度"],[],"店員態度很差",0],
+["中美店","2026-09",1,-1,["服務態度","營業資訊"],["紅烏龍"],"態度差，下午兩點紅烏龍只剩兩杯",1],
+["中美店","2026-07",1,-1,["服務態度"],[],"認為服務態度是遇過最差的",0],
+["中美店","2026-04",1,-1,["服務態度"],[],"感覺店員不想做生意",0],
+["中美店","1年前",1,-1,["服務態度"],[],"老闆常擺臉色給客人看",0],
+["中美店","1年前",3,-1,["做錯漏料"],["芋頭牛奶"],"芋頭牛奶的芋頭直接一坨放進杯裡沒打勻",1],
+["中美店","1年前",1,-1,["等候出餐","服務態度"],[],"在櫃檯等 10～15 分鐘才有人理",1],
+["中美店","1年前",3,-1,["價格CP值","服務態度"],["冰沙"],"冰沙自備杯不能折抵 5 元，員工不友善",1],
+["中美店","1年前",1,-1,["服務態度"],[],"店員服務態度很差",1],
+["中美店","1年前",1,-1,["服務態度"],[],"店員說很忙、叫客人自己看菜單",1],
+["中美店","1年前",1,-1,["服務態度","等候出餐"],[],"叫了十幾分鐘才有人出來，還擺臉色",1],
+["中美店","1年前",1,-1,["服務態度"],[],"感覺像欠店員錢",0],
+["中美店","1年前",1,-1,["營業資訊"],[],"沒開店，Google 卻顯示營業中",1],
+["中美店","1年前",2,-1,["服務態度"],[],"一位店員口氣很差，非常扣分",1],
+["中美店","1年前",1,-1,["服務態度"],[],"店員戴耳機講電話、不理客人",1],
+["中美店","2年前",1,-1,["服務態度"],[],"態度很差",0],
+["中美店","2年前",1,-1,["服務態度"],[],"態度很差，還會瞪人",1],
+["中美店","2年前",2,-1,["口味茶香"],["紅烏龍"],"紅烏龍很澀",0],
+["中美店","2年前",1,-1,["服務態度"],[],"飲料不錯喝，但語氣和臉色不像在招待客人",0],
+["中美店","2年前",3,-1,["評論活動","口味茶香"],["柳丁","鮮奶茶"],"指出高評分是因「五星送環保袋」；柳丁喝起來過熟",0],
+["中美店","2年前",1,-1,["營業資訊","服務態度"],["紅烏龍","西米露"],"八點已在收店、品項賣完，被店員瞪",1],
+["中美店","2年前",1,-1,["服務態度","付款方式","等候出餐"],[],"問話不答、飲料做好不通知、店員滑手機，問載具也不回應",0],
+["中美店","2年前",1,-1,["服務態度","口味茶香"],["柳橙綠茶"],"柳橙綠普通，收銀店員態度很差",0],
+["中美店","2年前",1,-1,["服務態度"],[],"吸管用丟的，問價格還皺眉",0],
+["中美店","2年前",1,-1,["服務態度"],[],"點餐時店員全程不說話",0],
+["中美店","2年前",3,0,["服務態度"],[],"飲料好喝，但店員一直皺眉",0],
+["中美店","2年前",1,-1,["服務態度"],[],"一直忍耐員工態度，這次忍無可忍",1],
+["中美店","2年前",1,-1,["服務態度"],[],"態度很差，花錢受氣",1],
+["中美店","2年前",1,-1,["服務態度"],[],"飲料好喝，但店員態度很差，希望改進",1],
+["台東中興總店","2026-09",1,-1,["電話外送","等候出餐"],[],"先電話預訂仍空等很久，飲料做好放旁邊沒通知",0],
+["台東中興總店","2026-06",3,-1,["服務態度"],["紅烏龍"],"紅烏龍好喝，但櫃檯口氣不耐煩",0],
+["台東中興總店","2026-02",1,-1,["口味茶香"],[],"覺得評價過高，不如超商飲料",0],
+["台東中興總店","2026-01",2,-1,["口味茶香"],["紅烏龍"],"無糖紅烏龍茶湯苦澀",0],
+["台東中興總店","2026-01",3,0,["口味茶香"],[],"覺得還行",0],
+["台東中興總店","1年前",1,-1,["做錯漏料","甜度冰塊"],["綠豆沙牛奶"],"少冰做成去冰，綠豆沙牛奶做成綠豆沙",0],
+["台東中興總店","1年前",1,-1,["甜度冰塊"],[],"點微冰卻整杯都是冰塊",0],
+["台東中興總店","1年前",1,-1,["服務態度"],[],"東西好喝，但店員態度不好",0],
+["台東中興總店","1年前",1,-1,["價格CP值","付款方式"],[],"提醒會被多算錢，結帳要注意",0],
+["台東中興總店","2年前",1,-1,["做錯漏料","電話外送"],[],"10 杯甜度做錯；先前外送等兩小時，催單才說忘了",0],
+["台東中興總店","2年前",1,-1,["食安衛生"],[],"看到櫃檯內有小狗，質疑衛生管理",0],
+["台東中興總店","2年前",1,-1,["服務態度"],[],"點餐時店員不耐煩",0],
+["台東中興總店","2年前",1,-1,["服務態度"],[],"店員服務態度不好",0]
+];
+
+const LOW_E = [
+["台東屈臣氏店","2026-11",3,-1,["口味茶香"],["紅烏龍","古早味紅茶"],"紅烏龍尾韻偏澀、古早味紅茶偏水",0],
+["台東屈臣氏店","2026-11",1,-1,["食安衛生"],[],"飲料裡發現棉線",1],
+["台東屈臣氏店","2026-11",1,-1,["做錯漏料","價格CP值"],["波霸"],"沒有加波霸卻仍收了加料費",1],
+["台東屈臣氏店","2026-08",1,-1,["服務態度","營業資訊"],[],"還沒到打烊時間，詢問時櫃檯店員裝作沒聽到",0],
+["台東屈臣氏店","2026-08",2,-1,["口味茶香"],["多多綠"],"多多綠只喝得到養樂多味",0],
+["台東屈臣氏店","2026-08",2,-1,["服務態度","等候出餐"],[],"飲料做好了卻沒叫客人，店員臉色差",0],
+["台東屈臣氏店","2026-08",1,0,["口味茶香"],[],"內容寫「很好喝」，但給了一星（可能誤按）",0],
+["台東屈臣氏店","2026-07",1,-1,["電話外送","服務態度"],["柳橙"],"電話訂飲料等快兩分鐘，說柳丁賣完後就被掛電話",1],
+["台東屈臣氏店","2026-07",1,-1,["分店落差"],[],"認為其他分店比較好",1],
+["台東屈臣氏店","2026-06",2,-1,["付款方式"],[],"載具機器故障，無法補登也沒留下聯絡方式",0],
+["台東屈臣氏店","2026-05",2,-1,["口味茶香","評論活動","付款方式"],["洛神花茶"],"洛神變淡；指出五星評論活動讓好評集中，購物袋費用沒有開入發票",1],
+["台東屈臣氏店","2026-04",1,-1,["做錯漏料"],["椰果"],"加點椰果但沒加",0],
+["台東屈臣氏店","2026-03",1,-1,["等候出餐"],[],"點完餐沒有號碼牌，一群人站在店外乾等",0],
+["台東屈臣氏店","2026-03",2,-1,["電話外送"],["珍奶"],"Uber 訂三杯珍奶全附細吸管，還得親自跑一趟拿",0],
+["台東屈臣氏店","2026-11",1,-1,["服務態度","等候出餐"],[],"站在櫃檯等點餐，店員忙著幫別人裝袋沒招呼",1],
+["台東屈臣氏店","2026-01",2,-1,["做錯漏料"],["洛神寒天","梅子"],"一杯出現兩個錯：梅子漏加、寒天換成愛玉",0],
+["台東屈臣氏店","1年前",2,-1,["口味茶香"],[],"茶味不夠濃",0],
+["台東屈臣氏店","1年前",3,-1,["營業資訊","口味茶香"],["葡萄柚綠茶"],"沒有柳橙系列，葡萄柚綠沒果肉、茶底不能換",0],
+["台東屈臣氏店","1年前",2,-1,["食安衛生"],["初鹿鮮奶茶"],"鮮奶茶杯底喝到類似灰塵的不明物",1],
+["台東屈臣氏店","1年前",1,-1,["口味茶香"],["紅烏龍拿鐵"],"紅烏龍拿鐵不如印象中好喝",0],
+["台東屈臣氏店","1年前",1,-1,["食安衛生"],[],"飲料內有塑膠異物",1],
+["台東屈臣氏店","1年前",1,-1,["等候出餐","電話外送"],[],"店員一直接電話訂單，現場客人排隊 20 分鐘還沒點到",0],
+["台東屈臣氏店","1年前",3,0,["口味茶香"],[],"覺得還行",0],
+["台東屈臣氏店","1年前",1,-1,["等候出餐","做錯漏料"],[],"十組客人都走了還沒做到自己的單，店員才發現漏單",0],
+["台東屈臣氏店","1年前",2,-1,["電話外送","等候出餐"],[],"電話預訂到店結帳後沒馬上交飲料，白等一陣子",0],
+["台東屈臣氏店","1年前",1,-1,["等候出餐"],[],"晚上出餐速度慢",0],
+["台東屈臣氏店","1年前",1,-1,["做錯漏料"],["洛神寒天"],"洛神寒天沒加寒天",0],
+["台東屈臣氏店","1年前",1,-1,["口味茶香","食安衛生"],["柳橙"],"茶沒味道、柳橙不甜，店裡擺著黏蒼蠅板",1],
+["台東屈臣氏店","1年前",3,0,["口味茶香"],["奶蓋紅烏龍","洛神寒天"],"奶蓋紅烏龍普通，洛神寒天比較好喝",0],
+["台東屈臣氏店","1年前",3,0,["口味茶香"],[],"路過可以喝，但不值得特地去",0],
+["台東屈臣氏店","1年前",3,0,["口味茶香"],[],"覺得中規中矩",0],
+["台東屈臣氏店","1年前",1,-1,["甜度冰塊"],[],"點少少冰卻變多冰",0],
+["台東屈臣氏店","1年前",3,0,["口味茶香"],[],"覺得就是一般飲料店",0],
+["台東屈臣氏店","2年前",1,-1,["等候出餐"],[],"很多人在等，店員動作很慢",0],
+["台東屈臣氏店","2年前",1,-1,["口味茶香"],[],"兩杯味道都淡，茶還有點苦",0],
+["台東屈臣氏店","2年前",2,-1,["配料","甜度冰塊"],["水果茶"],"水果茶的水果不再切塊；少冰仍多冰、五分糖像兩分",0],
+["台東屈臣氏店","2年前",1,-1,["做錯漏料","甜度冰塊"],["珍珠"],"大珍珠給成小珍珠、微糖做成全糖、微冰變去冰",0],
+["台東屈臣氏店","2年前",2,-1,["服務態度"],[],"認為需要改進",0],
+["台東屈臣氏店","2年前",1,-1,["口味茶香"],["紅烏龍"],"覺得隔壁店的紅烏龍比較好喝",0],
+["台東屈臣氏店","2年前",1,-1,["價格CP值"],[],"自備 880ml 環保杯，裝不到一半",0],
+["台東屈臣氏店","2年前",2,-1,["口味茶香"],["百香蘆薈","洛神花茶"],"洛神好喝，但百香蘆薈像白開水",0],
+["台東屈臣氏店","2年前",3,-1,["口味茶香","分店落差"],["柳橙檸檬"],"柳橙檸檬很酸、沒果肉，和桃園店差很多",1],
+["台東屈臣氏店","2年前",3,-1,["甜度冰塊","做錯漏料"],["冬瓜茶"],"兩次點冬瓜茶去冰都被加冰塊",0],
+["台東屈臣氏店","2年前",2,-1,["配料"],["珍珠"],"珍珠新舊混在一起，有的硬有的軟",1],
+["台東新站店","2026-12",2,-1,["環境動線","服務態度"],[],"隔壁攤位很吵聽不清，店員不提高音量且臉色差",1],
+["台東新站店","2026-09",3,-1,["電話外送","食安衛生"],["洛神寒天"],"洛神寒天好喝；但電話預訂到店仍要排隊結帳，櫃檯前有蒼蠅",0],
+["台東新站店","2026-07",1,-1,["服務態度"],[],"快打烊時詢問能否點單，被店員翻白眼",1],
+["台東新站店","2026-05",3,-1,["電話外送"],["珍奶"],"珍奶沒附粗吸管，查評論發現不是第一次",1],
+["台東新站店","2026-03",3,-1,["口味茶香"],[],"買四杯都喝不出特別好喝",0],
+["台東新站店","2026-01",1,-1,["口味茶香"],["巧克力"],"只推巧克力，其他都不推",1],
+["台東新站店","2026-01",1,-1,["電話外送","服務態度"],[],"外送到火車站，態度不佳又漏放吸管",1],
+["台東新站店","1年前",3,0,["口味茶香"],["仙渣紅烏龍"],"仙渣紅烏龍還可以，但不驚艷",0],
+["台東新站店","1年前",1,-1,["做錯漏料"],["波霸"],"標籤寫加波霸 10 元，飲料卻沒加",0],
+["台東新站店","1年前",1,-1,["付款方式"],[],"到現在還只收現金，很不方便",1],
+["台東新站店","2年前",3,-1,["服務態度","價格CP值"],[],"出示壽星證件使用優惠時，店員不友善",0],
+["台東新站店","2年前",1,-1,["電話外送","服務態度"],[],"電話訂餐時店員態度很差，考慮向總公司反映",1],
+["台東新站店","2年前",1,-1,["服務態度"],[],"站在點餐處等，店員看到也裝沒看到",1],
+["台東新站店","2年前",2,-1,["食安衛生"],[],"店外蒼蠅很多",0],
+["台東新站店","2年前",1,-1,["服務態度","環境動線"],[],"喊了三次「你好」沒回應，店員在滑手機，結帳也沒說謝謝",0]
+];
+
+const LOW_F = [
+["台東卑南店","2026-11",1,-1,["服務態度"],[],"點餐店員口氣不好",0],
+["台東卑南店","2026-11",2,-1,["服務態度"],[],"店員臉色差、不耐煩",0],
+["台東卑南店","2026-11",1,-1,["付款方式","營業資訊"],[],"千元鈔找不開、找零全是一元硬幣，很多品項沒有",0],
+["台東卑南店","2026-11",2,-1,["分店落差","口味茶香"],["紅烏龍"],"卑南店的茶很淡，認為傳廣店煮的茶比較好喝",0],
+["台東卑南店","2026-09",3,-1,["口味茶香"],["綠茶"],"綠茶味淡又有點澀",0],
+["台東卑南店","2026-09",2,-1,["營業資訊","服務態度"],[],"想點的都沒有，店員態度也不好",0],
+["台東卑南店","2026-08",1,-1,["服務態度"],[],"服務很差、臉色很難看",0],
+["台東卑南店","2026-07",1,-1,["服務態度"],[],"店員態度極差，請加強教育訓練",0],
+["台東卑南店","2026-06",1,-1,["口味茶香"],["四季春"],"買 12 杯四季春，每杯都又苦又澀，懷疑茶煮壞了",0],
+["台東卑南店","2026-02",3,0,["服務態度"],[],"飲品不錯，但服務禮貌待加強",0],
+["台東卑南店","1年前",1,-1,["服務態度"],[],"兩位店員滑手機，沒有上前服務客人",0],
+["台東卑南店","1年前",1,-1,["甜度冰塊"],["初鹿鮮奶茶"],"微糖微冰喝起來像全糖，冰塊半杯",0],
+["台東卑南店","1年前",1,-1,["做錯漏料"],["柳橙寒天"],"柳橙寒天沒加寒天，回去只單獨補寒天",0],
+["台東卑南店","1年前",3,0,["其他"],[],"說明自己其實沒有到叮哥消費",0],
+["台東卑南店","1年前",1,-1,["服務態度","配料"],[],"飲料好喝，但店員臉色差、常常沒有配料",0],
+["台東卑南店","2年前",1,-1,["服務態度"],[],"服務態度不佳",0],
+["台東卑南店","2年前",3,-1,["做錯漏料","服務態度"],["仙渣烏龍"],"說明兩次要瓶裝，仍被抱怨且拿到錯的杯裝",0],
+["台東卑南店","2年前",1,-1,["食安衛生","服務態度"],["黑糖珍珠鮮奶"],"黑糖珍珠鮮奶的鮮奶發臭，店員態度也不好",0],
+["台東卑南店","1年前",1,-1,["等候出餐"],[],"出餐速度很慢",0],
+["台東卑南店","2年前",1,-1,["服務態度","做錯漏料"],[],"沒跟客人確認杯數，出錯還怪客人",0],
+["台東卑南店","2年前",1,-1,["做錯漏料"],["珍珠鮮奶茶"],"珍珠鮮奶茶忘了加珍珠",0],
+["台東卑南店","2年前",1,-1,["服務態度","等候出餐"],[],"櫃檯一直用手機，飲料做好放旁邊要客人提醒",0],
+["台東卑南店","3年前",3,0,["等候出餐"],[],"好停車，但前台店員多卻手忙腳亂，等很久",0],
+["台東卑南店","3年前",2,-1,["電話外送"],[],"電話接聽需要改進，常接了就掛",0],
+["台東卑南店","3年前",3,-1,["口味茶香","做錯漏料"],["紅烏龍","椰果"],"去冰紅烏龍味道淡，外送加椰果沒放",0],
+["台東卑南店","3年前",1,-1,["等候出餐","做錯漏料"],[],"常常先點的反而比後來的客人晚拿到，不照順序做",0],
+["台東卑南店","3年前",1,-1,["做錯漏料"],["洛神寒天","紅烏龍"],"洛神寒天沒寒天、紅烏龍給成熟成紅茶、吸管也給錯",0],
+["台東卑南店","3年前",1,-1,["電話外送"],[],"電話點完餐沒確認資訊，還叫客人等等再打來",0],
+["台東卑南店","3年前",1,-1,["口味茶香","食安衛生"],["洛神花茶"],"洛神花茶有發酵的酸味",0],
+["台東卑南店","3年前",1,-1,["付款方式","服務態度"],[],"開店零錢不夠，叫客人自己去換錢",0],
+["台東卑南店","3年前",1,-1,["服務態度","等候出餐"],[],"點餐不專心，店員多卻互相推託沒人做",0],
+["台東卑南店","3年前",2,-1,["口味茶香","做錯漏料"],["青茶","洛神花茶"],"青茶澀；漏單補做後冰量又錯（店員態度不錯）",0],
+["台東卑南店","3年前",1,-1,["做錯漏料","甜度冰塊"],["柳橙綠茶"],"兩杯半糖柳橙綠都做成無糖",0],
+["台東卑南店","3年前",1,-1,["等候出餐"],[],"出餐很拖",0],
+["台東卑南店","3年前",1,-1,["服務態度"],[],"店員態度差",0],
+["台東卑南店","1年前",1,-1,["服務態度","等候出餐"],[],"店員和熟人聊天不顧客人，飲料先給晚來的客人",0],
+["台東商校店","2026-09",2,-1,["口味茶香"],["紅茶"],"紅茶越來越苦",1],
+["台東商校店","2026-08",1,-1,["服務態度"],[],"店員不耐煩、說話用吼的",0],
+["台東商校店","2026-08",1,-1,["營業資訊","服務態度"],["紅茶","綠茶","奶茶"],"紅茶、綠茶、奶茶都沒了，詢問時店員很不耐煩",0],
+["台東商校店","2026-07",3,-1,["口味茶香","服務態度"],["紅烏龍拿鐵"],"紅烏龍拿鐵沒什麼味道，店員臉色差",0],
+["台東商校店","2026-04",1,-1,["做錯漏料","價格CP值"],["珍珠"],"收了珍珠的錢卻沒加",1],
+["台東商校店","2026-04",2,-1,["口味茶香"],["奶蓋紅烏龍"],"奶蓋紅烏龍沒有紅烏龍香氣，茶澀味明顯",0],
+["台東商校店","2026-03",1,-1,["分店落差","口味茶香"],[],"喝起來很稀，反而覺得台北分店好喝",1],
+["台東商校店","2026-02",1,-1,["服務態度","等候出餐"],[],"等很久被無視，提醒後店員冷淡回應，最後沒買",0],
+["台東商校店","1年前",2,-1,["食安衛生"],["布丁"],"布丁裡吃到硬塑膠片，邊緣會刮嘴",0],
+["台東商校店","1年前",3,-1,["口味茶香","分店落差"],["初鹿鮮奶茶"],"微糖微冰的初鹿鮮奶茶很水，其他分店不會這樣",1],
+["台東商校店","2年前",3,-1,["服務態度"],[],"店員回應的樣子讓人害怕",0],
+["台東商校店","2年前",1,-1,["等候出餐"],[],"店員任由客人插隊點餐",0],
+["台東商校店","2年前",3,0,["服務態度","口味茶香"],["綠豆沙"],"服務親切，但綠豆沙太甜又燒焦",0],
+["台東商校店","2年前",3,-1,["服務態度"],[],"一位店員態度不佳",0],
+["台東商校店","2年前",1,-1,["服務態度"],[],"要大聲說話店員才聽得到",1],
+["台東商校店","2年前",3,-1,["分店落差","口味茶香"],["冬瓜檸檬"],"市區店的冬瓜檸檬檸檬味不夠，和太麻里店差很多",1],
+["台東商校店","3年前",1,-1,["口味茶香"],["紅茶"],"紅茶像泡了好幾輪、有冰箱味",1]
+];
+// 只有星等、沒有文字的低分評論 [門市, 星等, 時間]
+const LOW_NOTEXT = {"東大門店":[[1,"2026-03"],[1,"1y"],[1,"1y"],[3,"3y"]],"吉安店":[],"國聯店":[[3,"2026-10"],[3,"3y"],[3,"3y"],[3,"5y"],[2,"5y"]],"花商店":[[3,"2y"],[1,"4y"]],"東華店":[[2,"4y"],[3,"4y"]],"南埔店":[[1,"2y"],[1,"2y"],[3,"2y"],[3,"1y"],[3,"3y"],[3,"4y"],[3,"4y"]],"中山慈濟店":[[3,"4y"],[3,"5y"],[3,"7y"],[3,"7y"],[2,"7y"],[2,"7y"],[3,"8y"]],"太昌店":[[3,"7y"],[3,"7y"],[3,"7y"],[3,"8y"],[3,"8y"]],"中美店":[[1,"2026-11"],[1,"2026-10"],[1,"2026-08"],[1,"1y"],[3,"1y"],[1,"1y"],[1,"2y"],[1,"2y"]],"台東中興總店":[[3,"2026-11"],[3,"2026-08"],[1,"1y"],[1,"1y"],[3,"2y"]],"台東屈臣氏店":[[3,"2026-11"],[3,"2026-09"],[3,"2026-02"],[3,"1y"],[3,"1y"],[3,"2y"]],"台東新站店":[[3,"2026-12"],[3,"2026-11"],[3,"2026-09"],[3,"1y"],[3,"1y"],[3,"1y"],[3,"2y"],[1,"2y"],[3,"2y"],[3,"2y"],[1,"2y"]],"台東卑南店":[[3,"1y"],[3,"2y"],[1,"2y"],[1,"2y"],[3,"2y"],[1,"3y"],[3,"3y"],[1,"3y"],[1,"3y"]],"台東商校店":[[1,"2026-02"]]};
+
+// 好評（4–5★）：每店取近期內容最完整的 10 則，摘要為改寫
+const POS = [
+["東大門店","2026-01",5,1,["口味茶香"],["洛神寒天","黑糖系列"],"花東才有的店，愛上洛神加寒天，下次想試黑糖系列",0],
+["東大門店","2026-12",5,1,["口味茶香"],["奶蓋紅烏龍"],"朋友推薦來試，奶蓋紅烏龍（微糖少冰）夫妻都喜歡",0],
+["東大門店","2026-09",5,0,["服務態度","價格CP值"],["綠茶"],"店員臉色不好，但瓶裝綠茶 45 元很划算",0],
+["東大門店","2026-06",5,1,["口味茶香"],["仙渣紅烏龍","芋泥鮮奶","水果茶"],"仙渣紅烏龍好喝，芋泥鮮奶、水果茶也不錯",0],
+["東大門店","2026-01",5,1,["口味茶香","等候出餐"],[],"好喝、出杯快，來花蓮必喝",0],
+["東大門店","2026-03",5,1,["口味茶香","價格CP值"],["初鹿鮮奶茶","仙草乾茶"],"初鹿鮮奶茶 55 元、仙草乾茶 30 元都好喝",0],
+["東大門店","2026-01",5,1,["口味茶香"],["芋泥豬豬","紅烏龍"],"喜歡芋泥豬豬和紅烏龍",0],
+["東大門店","2026-01",5,1,["口味茶香"],[],"離開花蓮後最想念的就是叮哥",0],
+["東大門店","1年前",5,1,["服務態度"],[],"店員很客氣，請客人稍等 30 秒",0],
+["東大門店","2026-01",5,1,["服務態度","口味茶香"],[],"飲料好喝，服務人員親切",0],
+["吉安店","2026-04",5,1,["口味茶香","分店落差"],["柳橙綠茶"],"喝過多家，吉安店柳橙綠最好喝、不會水水的",0],
+["吉安店","2026-12",5,1,["服務態度"],["蘋果系列"],"客人多時店員仍細心說明蘋果系列的差別",0],
+["吉安店","2026-03",5,1,["服務態度","口味茶香"],[],"店員親切可愛，飲料好喝",0],
+["吉安店","2026-05",5,1,["服務態度"],[],"店員態度超好，來花蓮必喝",0],
+["吉安店","2026-04",5,1,["口味茶香"],["果汁"],"新鮮果汁現打，值得推薦",0],
+["吉安店","2026-09",5,1,["服務態度"],[],"店員態度好，熱天喝一杯很消暑",0],
+["吉安店","2026-06",5,1,["口味茶香"],[],"來花蓮一定要喝",0],
+["吉安店","2026-04",5,1,["口味茶香"],[],"慕名來喝花東有名的叮哥",0],
+["吉安店","2026-04",5,1,["服務態度","口味茶香"],[],"店員親切、飲料好喝",0],
+["吉安店","2026-06",5,1,["服務態度","食安衛生"],[],"服務態度好、環境乾淨",0],
+["國聯店","2年前",5,1,["口味茶香"],["梅子綠茶"],"外地遊客看評價來買，無糖梅子綠茶茶底優雅、不膩口",0],
+["國聯店","3年前",5,1,["口味茶香","價格CP值"],["珍珠奶茶"],"外國旅客覺得珍奶不錯、價格合理，英語溝通稍有困難",0],
+["國聯店","1年前",5,1,["服務態度","電話外送"],[],"外送平台遺失 17 杯，老闆娘熱心處理並親自補送 20 杯",0],
+["國聯店","2年前",4,0,["食安衛生"],[],"提醒加熱前洗過的容器有很多自來水，建議改用可飲用水",0],
+["國聯店","2年前",5,1,["價格CP值"],["奶蓋紅烏龍"],"看到 FB 買一送一廣告來買，不用排隊",0],
+["國聯店","3年前",4,1,["付款方式","甜度冰塊"],["芋頭西米露"],"可用 LINE Pay 很方便；芋泥偏甜，希望能調整",0],
+["國聯店","1年前",5,1,["服務態度","等候出餐","配料"],["黑糖珍珠鮮奶"],"出餐快，甜度剛好、珍珠軟Q",0],
+["國聯店","2026-08",5,1,["服務態度"],["洛神花茶","紅烏龍"],"老闆熱情介紹招牌洛神，另外買了整瓶紅烏龍",0],
+["國聯店","2026-11",5,1,["服務態度"],["芋泥珠珠"],"店員主動祝生日快樂，很有人情味",0],
+["國聯店","2026-01",5,1,["服務態度"],[],"店員熱心幫忙打聽隔壁店有沒有開",0],
+["花商店","2026-01",5,1,["口味茶香"],[],"飲料很好喝，推薦路過可以買",0],
+["花商店","2026-01",5,1,["服務態度"],[],"老闆娘服務態度很好",0],
+["花商店","2026-02",5,1,["口味茶香"],["紅烏龍"],"來花東就要喝叮哥，最愛紅烏龍",0],
+["花商店","2026-01",5,1,["口味茶香"],[],"各種品項都好喝",0],
+["花商店","2026-12",5,1,["口味茶香"],["洛神花茶","紅烏龍鮮奶茶"],"最愛洛神和紅烏龍鮮奶茶",0],
+["花商店","2026-09",5,1,["服務態度","配料"],["珍珠"],"店員態度好、珍珠好吃",0],
+["花商店","2026-09",5,1,["口味茶香"],["洛神梅"],"洛神梅很適合夏天",0],
+["花商店","2026-02",5,1,["服務態度","口味茶香"],[],"服務人員親切、茶飲好喝",0],
+["花商店","2026-01",5,1,["口味茶香"],[],"每次來花東必喝",0],
+["花商店","2026-04",4,1,["口味茶香","付款方式"],["柳橙綠茶"],"柳橙綠茶 60 元好喝，現金付款",0],
+["東華店","3年前",5,1,["口味茶香"],["紅烏龍拿鐵","爆檸紅烏龍"],"紅烏龍拿鐵好喝，爆檸紅烏龍真的很酸",0],
+["東華店","3年前",5,1,["價格CP值","等候出餐"],["配料"],"有販售自製配料、價格實惠，服務快",0],
+["東華店","1年前",4,1,["口味茶香","付款方式"],["芋圓奶茶"],"推芋圓奶茶；提醒載具要在點單時先說",0],
+["東華店","3年前",4,0,["口味茶香"],["水果茶"],"常點的品項不合胃口，水果茶像水果水",0],
+["東華店","2年前",5,1,["電話外送"],[],"外送服務貼心，是訂飲料的首選",0],
+["東華店","2026-02",5,1,["服務態度","口味茶香"],["紅烏龍"],"在東華大學旁，品質好、店員客氣，多次回訪最愛紅烏龍",0],
+["東華店","2026-01",5,1,["配料","付款方式"],["奶蓋"],"奶蓋給很多；提醒載具要自己出示",0],
+["東華店","5年前",5,1,["口味茶香","配料"],["水果茶"],"水果茶料多實在，是喝過最好喝的",0],
+["東華店","3年前",4,1,["口味茶香"],["芋泥珠珠","鮮奶茶"],"芋泥珠珠濃郁、芋圓軟Q，但鮮奶茶茶味偏淡",0],
+["東華店","1年前",5,1,["服務態度","等候出餐"],[],"員工友善、服務速度快",0],
+["南埔店","1年前",5,1,["服務態度"],["柳橙綠茶"],"老闆娘協助處理 205 瓶的大量訂購，值得信賴",0],
+["南埔店","1年前",5,1,["食安衛生","配料"],["珍珠"],"店內整齊乾淨、食材新鮮，珍珠很Q",0],
+["南埔店","1年前",5,1,["服務態度","口味茶香"],[],"路過試買，比想像中好喝，服務親切",0],
+["南埔店","2026-09",5,1,["服務態度","等候出餐"],[],"店員動作迅速、態度佳，稱讚是難得的好員工",0],
+["南埔店","1年前",5,1,["服務態度"],[],"不同於常見連鎖品牌，店員親切",0],
+["南埔店","2026-04",5,1,["口味茶香"],["柳橙綠茶","冬瓜檸檬"],"柳橙綠茶好喝，冬瓜檸檬也不錯",0],
+["南埔店","1年前",5,1,["口味茶香"],[],"茶香足，不會喝膩",0],
+["南埔店","1年前",5,1,["口味茶香"],["柳橙綠茶","黑糖粉粿"],"喜歡柳橙綠、黑糖粉粿和方形瓶",0],
+["南埔店","1年前",5,1,["服務態度"],[],"店員和老闆娘親切，飲料好喝",0],
+["南埔店","1年前",5,1,["口味茶香"],["紅烏龍"],"推薦鹿野紅烏龍",0],
+["中山慈濟店","2026-09",5,1,["口味茶香"],["台東洛神花茶"],"來花蓮一定要喝，台東洛神花茶好喝",0],
+["中山慈濟店","2026-09",5,1,["服務態度"],[],"大讚服務",0],
+["中山慈濟店","2026-09",5,1,["服務態度","口味茶香"],[],"飲料好喝，店員親切",0],
+["中山慈濟店","2026-07",5,1,["口味茶香"],[],"新鮮好喝，到哪都喝叮哥",0],
+["中山慈濟店","2026-09",5,1,["口味茶香"],["柳橙綠茶"],"超愛柳橙綠",0],
+["中山慈濟店","2026-08",5,1,["口味茶香"],[],"好喝到天天喝",0],
+["中山慈濟店","2026-09",5,1,["服務態度","口味茶香"],["紅烏龍"],"店員服務讚，紅烏龍好喝",0],
+["中山慈濟店","2026-09",5,1,["口味茶香"],["初鹿鮮奶茶"],"初鹿鮮奶茶必喝",0],
+["中山慈濟店","2026-09",5,0,["評論活動"],[],"評論提到「打卡送手提杯袋」",0],
+["中山慈濟店","2026-08",5,1,["服務態度"],[],"店員願意介紹品項",0],
+["太昌店","6年前",5,1,["服務態度"],[],"熟了之後覺得老闆夫婦很好，少帶錢也讓客人先欠著",0],
+["太昌店","5年前",4,0,["口味茶香","配料"],["芋頭鮮奶","奶蓋"],"芋頭鮮奶好喝，但奶蓋偏甜，希望是鹹甜口味",0],
+["太昌店","5年前",5,1,["口味茶香","分店落差"],["鮮果茶"],"喝過多家叮哥這家最好喝，鮮果茶不亂加濃縮果汁",0],
+["太昌店","3年前",4,1,["配料"],["寒天"],"寒天很有嚼勁，整體好喝",0],
+["太昌店","5年前",4,0,["配料"],["奶蓋巧克力"],"奶蓋巧克力好喝，希望奶蓋有鹹味",0],
+["太昌店","5年前",5,1,["服務態度","配料"],["珍奶"],"老闆服務好，珍奶封膜和珍珠量都剛好",0],
+["太昌店","4年前",5,1,["服務態度","口味茶香"],["百香雙Q","蜂蜜檸檬蘆薈"],"百香雙Q、蜂蜜檸檬蘆薈好喝，老闆夫婦服務好",0],
+["太昌店","2026-03",5,1,["配料"],["珍奶"],"喜歡溫珍奶無糖，珍珠大方又軟Q",0],
+["太昌店","6年前",5,1,["口味茶香"],["仙草奶凍"],"喝了好幾年，冬天推仙草奶凍熱飲",0],
+["太昌店","2026-10",5,1,["服務態度"],["洛神花茶"],"老闆夫婦很客氣，洛神花茶好喝",0],
+["中美店","1年前",4,0,["口味茶香","等候出餐"],["古早味紅茶","脆梅"],"古早味紅茶加脆梅好喝，但人手不足、店員太累",0],
+["中美店","1年前",5,-1,["食安衛生"],["珍珠芋泥"],"給五星但反諷：飲料裡混有衛生紙屑",0],
+["中美店","1年前",5,1,["口味茶香"],["柳橙綠茶"],"柳橙綠現切現榨，推薦",0],
+["中美店","1年前",5,1,["配料"],[],"專程從屏東來喝，料好實在",0],
+["中美店","2026-05",5,1,["口味茶香"],[],"認為是花蓮最好喝的叮哥",0],
+["中美店","1年前",5,1,["口味茶香"],["芋泥珠珠"],"冷天外帶芋泥珠珠很適合",0],
+["中美店","1年前",5,1,["服務態度"],[],"稱讚老闆，飲料好喝",0],
+["中美店","1年前",5,1,["口味茶香"],["初鹿鮮奶茶","柚果粒"],"初鹿鮮奶茶和柚果粒都好喝",0],
+["中美店","1年前",5,1,["口味茶香"],[],"來花蓮必買",0],
+["中美店","1年前",5,1,["口味茶香"],[],"每次來花蓮必喝",0],
+["台東中興總店","2026-09",5,1,["口味茶香"],["紅烏龍","洛神花茶","黑糖珍珠鮮奶"],"每次來台東必買瓶裝紅烏龍、洛神，黑糖珍珠鮮奶也優",0],
+["台東中興總店","2026-09",5,0,["評論活動","等候出餐"],[],"總店人多但好喝；提到有活動時評論會送小禮物",0],
+["台東中興總店","2026-11",5,1,["口味茶香"],["初鹿鮮奶茶"],"初鹿鮮奶茶奶味濃郁，令人驚艷",0],
+["台東中興總店","2026-04",5,1,["口味茶香","配料"],["洛神花茶"],"洛神加珍珠酸甜又Q",0],
+["台東中興總店","2026-11",5,1,["口味茶香"],["仙渣紅烏龍","蘋果紅烏龍","黑糖珍珠鮮奶"],"推薦三分糖去冰的仙渣紅烏龍、蘋果紅烏龍",0],
+["台東中興總店","2026-04",5,1,["食安衛生","服務態度"],[],"店面新又乾淨，服務人員態度好",0],
+["台東中興總店","2026-04",5,1,["口味茶香"],["紅烏龍"],"紅烏龍成為每次來台東必喝",0],
+["台東中興總店","2026-04",5,1,["等候出餐"],[],"總店比較不用等",0],
+["台東中興總店","2026-04",5,1,["口味茶香"],["柳橙綠茶"],"柳橙綠超級好喝",0],
+["台東中興總店","2026-04",5,1,["口味茶香"],[],"台東必喝",0],
+["台東屈臣氏店","2026-01",4,0,["服務態度","等候出餐"],["初鹿鮮奶茶"],"飲料好喝，但前面大單客人聊天時，店員沒照顧到後面等候的客人",0],
+["台東屈臣氏店","2026-10",5,1,["口味茶香"],["蘋果紅烏龍"],"本店特有的蘋果紅烏龍用兩顆新鮮蘋果現打，很喜歡",0],
+["台東屈臣氏店","2026-07",4,1,["口味茶香","價格CP值"],["紅烏龍拿鐵"],"紅烏龍拿鐵微糖不甜但好喝，大杯 55 元比西部便宜",0],
+["台東屈臣氏店","2026-11",5,1,["口味茶香"],["洛神寒天"],"洛神寒天酸甜不膩，喝得出用心熬煮",0],
+["台東屈臣氏店","2026-11",5,1,["服務態度","營業資訊"],[],"店員熱情；提醒員工旅遊公休日",0],
+["台東屈臣氏店","2026-07",4,0,["營業資訊"],[],"想點的飲料沒有了，店員沒主動告知缺貨",0],
+["台東屈臣氏店","2026-04",4,1,["口味茶香"],["奶蓋紅烏龍"],"奶蓋紅烏龍比旁邊那家好喝",0],
+["台東屈臣氏店","2026-09",4,1,["口味茶香","價格CP值"],["洛神花茶","仙渣紅烏龍"],"洛神 50 元、仙渣紅烏龍 45 元都不錯",0],
+["台東屈臣氏店","1年前",5,1,["口味茶香"],["洛神花茶"],"洛神花茶很濃、好喝",0],
+["台東屈臣氏店","2026-08",5,0,["環境動線"],[],"店外有雨棚可以遮雨",0],
+["台東新站店","2026-11",5,1,["口味茶香"],["熟成紅茶","烏龍綠"],"熟成紅茶、烏龍綠微糖去冰好喝",0],
+["台東新站店","2026-12",5,1,["服務態度","付款方式"],["奶蓋紅烏龍","洛神花茶"],"服務不錯，推奶蓋紅烏龍、洛神；只收現金",0],
+["台東新站店","2026-11",5,1,["口味茶香"],["奶蓋紅烏龍","仙楂紅烏龍"],"奶蓋紅烏龍好喝，仙楂味稍微蓋過烏龍茶香",0],
+["台東新站店","2026-05",5,1,["口味茶香"],[],"回家前買一杯路上喝很開心",0],
+["台東新站店","2026-07",5,1,["服務態度"],[],"店員友善",0],
+["台東新站店","2026-11",5,1,["價格CP值","服務態度"],[],"價格不貴又好喝，服務很棒",0],
+["台東新站店","2026-06",5,1,["服務態度","價格CP值"],[],"感謝店家的壽星招待",0],
+["台東新站店","2026-05",5,1,["口味茶香"],[],"來台東當加油團也喝叮哥",0],
+["台東新站店","2026-05",5,1,["服務態度","口味茶香"],[],"服務好、飲料好喝",0],
+["台東新站店","2026-05",5,1,["口味茶香"],[],"來台東必喝",0],
+["台東卑南店","2026-02",5,1,["口味茶香"],["洛神花茶","初鹿鮮奶茶"],"介紹叮哥使用在地食材，推薦水果系列、洛神、初鹿鮮奶",0],
+["台東卑南店","3年前",5,1,["價格CP值"],["紅烏龍拿鐵"],"每天用自己的大水瓶裝紅烏龍拿鐵，75 元又新鮮",0],
+["台東卑南店","2026-03",5,1,["服務態度","付款方式"],[],"被多收 40 元，店員核對後主動轉帳退款並來電確認",0],
+["台東卑南店","2026-01",5,1,["付款方式","口味茶香"],["奶蓋紅烏龍","洛神花茶"],"推薦奶蓋紅烏龍一分糖、洛神三分糖；支援載具和 LINE Pay",0],
+["台東卑南店","3年前",5,1,["口味茶香"],["洛神寒天"],"到叮哥就是要點洛神寒天",0],
+["台東卑南店","1年前",5,1,["口味茶香"],["山楂紅烏龍","洛神寒天"],"山楂紅烏龍無糖就夠甜，推洛神寒天",0],
+["台東卑南店","2年前",4,1,["服務態度"],["綠茶","初鹿鮮奶茶"],"服務 OK、茶也正常",0],
+["台東卑南店","3年前",4,1,["口味茶香"],[],"喝起來和其他叮哥差不多",0],
+["台東卑南店","3年前",5,1,["口味茶香","價格CP值"],["四季春青茶"],"四季春有茶香，價格便宜",0],
+["台東卑南店","1年前",4,-1,["營業資訊"],["西米露"],"每次都沒有西米露，建議從菜單拿掉",0],
+["台東商校店","2026-04",5,1,["價格CP值","服務態度"],["紅烏龍"],"紅烏龍 30 元、自備杯折 5 元，有座位，店員親切",0],
+["台東商校店","2026-12",5,1,["服務態度","口味茶香","分店落差"],["洛神花茶","紅豆奶茶"],"洛神甜度剛好、比其他分店好喝，紅豆奶茶也讚",0],
+["台東商校店","2026-10",5,1,["價格CP值"],["奶蓋綠茶"],"奶蓋綠茶好喝，價格比北部便宜",0],
+["台東商校店","2026-01",5,0,["價格CP值","口味茶香"],["奶蓋紅烏龍"],"奶蓋紅烏龍大杯 50 元很便宜，但口味中規中矩",0],
+["台東商校店","2026-08",5,1,["服務態度","等候出餐"],[],"服務親切快速、飲料好喝",0],
+["台東商校店","2026-08",5,1,["甜度冰塊"],["山楂紅烏龍"],"山楂紅烏龍可調甜度，無糖微冰很清爽",0],
+["台東商校店","1年前",5,0,["評論活動"],["洛神花茶","奶蓋紅烏龍"],"評論提到「分享就送保冷袋」",0],
+["台東商校店","1年前",5,0,["評論活動"],[],"評論提到「五星評論送保冷袋」",0],
+["台東商校店","1年前",5,1,["口味茶香"],["冬瓜檸檬","山楂紅烏龍"],"喜歡冬瓜檸檬、山楂紅烏龍",0],
+["台東商校店","2026-02",5,0,["口味茶香"],["奶蓋紅烏龍","洛神花茶"],"奶蓋紅烏龍不錯，洛神有點太甜",0]
+];
+const POS_TOPICS = {"東大門店":{"口味茶香":44,"甜度冰塊":5,"配料":11,"價格":3,"服務態度":27,"飲料做錯":5,"等候出餐":3},"吉安店":{"服務態度":80,"口味茶香":108,"環境衛生":6,"飲料做錯":1,"價格":3,"等候出餐":4,"外送包裝":1,"配料":6,"甜度冰塊":2},"國聯店":{"口味茶香":120,"服務態度":69,"甜度冰塊":13,"電話線上點餐":1,"價格":6,"外送包裝":3,"等候出餐":9,"配料":10,"飲料做錯":9,"環境衛生":2},"花商店":{"服務態度":51,"口味茶香":119,"配料":13,"價格":5,"飲料做錯":3,"等候出餐":4,"甜度冰塊":9,"外送包裝":3,"電話線上點餐":1,"環境衛生":1},"東華店":{"口味茶香":110,"配料":16,"服務態度":64,"飲料做錯":11,"等候出餐":4,"外送包裝":3,"價格":10,"甜度冰塊":7,"環境衛生":1},"南埔店":{"口味茶香":133,"服務態度":133,"飲料做錯":13,"甜度冰塊":3,"電話線上點餐":1,"環境衛生":1,"配料":5,"價格":1,"外送包裝":1},"中山慈濟店":{"服務態度":57,"口味茶香":79,"環境衛生":4,"等候出餐":5,"配料":8,"價格":4,"飲料做錯":3,"甜度冰塊":10,"外送包裝":1},"太昌店":{"口味茶香":17,"服務態度":9,"甜度冰塊":3,"配料":8,"外送包裝":1,"飲料做錯":3,"價格":1},"中美店":{"口味茶香":57,"服務態度":21,"飲料做錯":4,"價格":2,"環境衛生":3,"配料":6,"等候出餐":4,"甜度冰塊":1,"外送包裝":1},"台東中興總店":{"甜度冰塊":4,"配料":7,"口味茶香":57,"服務態度":13,"飲料做錯":3,"等候出餐":1,"環境衛生":2,"電話線上點餐":1,"外送包裝":1},"台東屈臣氏店":{"口味茶香":51,"服務態度":18,"甜度冰塊":5,"配料":11,"飲料做錯":13,"價格":3,"等候出餐":5},"台東新站店":{"服務態度":19,"配料":2,"口味茶香":42,"甜度冰塊":3,"價格":2,"等候出餐":3,"飲料做錯":4},"台東卑南店":{"口味茶香":51,"價格":3,"服務態度":20,"電話線上點餐":1,"甜度冰塊":4,"飲料做錯":5,"配料":7},"台東商校店":{"口味茶香":51,"甜度冰塊":8,"服務態度":16,"價格":4,"配料":14,"環境衛生":1,"飲料做錯":4,"外送包裝":1,"電話線上點餐":1,"等候出餐":1}};
+
+// 全台門市（2026-12-08 依 Google 地圖搜尋結果整理；評分與評論數為當日數字）
+const LITE_STORES = {
+"富里店": {
+"code": "fuli",
+"region": "花蓮",
+"county": "花蓮",
+"label": "花蓮・富里店",
+"addr": "花蓮縣富里鄉中山路145號",
+"rating": 4.8,
+"count": 388,
+"cid": "9159353985718931348",
+"h": [
+11,
+3,
+3,
+12,
+359
+],
+"kw": [
+[
+"店員",
+13
+],
+[
+"奶",
+8
+],
+[
+"芋泥",
+5
+],
+[
+"紅烏龍",
+5
+],
+[
+"洛神",
+4
+],
+[
+"初鹿",
+3
+],
+[
+"環保袋",
+2
+],
+[
+"山楂",
+2
+],
+[
+"西米露",
+2
+]
+]
+},
+"池上店": {
+"code": "td-chishang",
+"region": "台東",
+"county": "台東",
+"label": "台東・池上店",
+"addr": "台東縣池上鄉中山路316號",
+"rating": 4.8,
+"count": 1656,
+"cid": "12268702817232787877",
+"h": [
+52,
+12,
+28,
+78,
+1486
+],
+"kw": [
+[
+"紅烏龍",
+138
+],
+[
+"洛神",
+60
+],
+[
+"初鹿",
+34
+],
+[
+"寒天",
+23
+],
+[
+"仙",
+13
+],
+[
+"柳橙",
+13
+],
+[
+"梅",
+13
+],
+[
+"山楂",
+8
+],
+[
+"環保袋",
+7
+],
+[
+"芋泥",
+7
+]
+]
+},
+"成功店": {
+"code": "td-chenggong",
+"region": "台東",
+"county": "台東",
+"label": "台東・成功店",
+"addr": "台東縣成功鎮中華路73號",
+"rating": 4.5,
+"count": 653,
+"cid": "2589537587495187517",
+"h": [
+49,
+8,
+33,
+47,
+516
+],
+"kw": [
+[
+"紅烏龍",
+28
+],
+[
+"店員",
+25
+],
+[
+"洛神",
+18
+],
+[
+"珍珠",
+10
+],
+[
+"寒天",
+9
+],
+[
+"初鹿",
+7
+],
+[
+"柳橙",
+6
+],
+[
+"奶蓋",
+6
+],
+[
+"山楂",
+5
+]
+]
+},
+"鹿野店": {
+"code": "td-luye",
+"region": "台東",
+"county": "台東",
+"label": "台東・鹿野店",
+"addr": "台東縣鹿野鄉中華路二段27號",
+"rating": 4.6,
+"count": 687,
+"cid": "16346595897841708574"
+},
+"初鹿店": {
+"code": "td-chulu",
+"region": "台東",
+"county": "台東",
+"label": "台東・初鹿店",
+"addr": "台東縣卑南鄉忠孝路222號",
+"rating": 4.7,
+"count": 530,
+"cid": "10588646083893450799"
+},
+"關山店": {
+"code": "td-guanshan",
+"region": "台東",
+"county": "台東",
+"label": "台東・關山店",
+"addr": "台東縣關山鎮和平路29號",
+"rating": 4.6,
+"count": 845,
+"cid": "15795223097321340060"
+},
+"東海店": {
+"code": "td-donghai",
+"region": "台東",
+"county": "台東",
+"label": "台東・東海店",
+"addr": "台東市中華路二段26號",
+"rating": 4.5,
+"count": 922,
+"cid": "10485423956892026365"
+},
+"新生店": {
+"code": "td-xinsheng",
+"region": "台東",
+"county": "台東",
+"label": "台東・新生店",
+"addr": "台東市新生路649號",
+"rating": 4.4,
+"count": 405,
+"cid": "3233906526504867384"
+},
+"東方大鎮店": {
+"code": "td-dongfang",
+"region": "台東",
+"county": "台東",
+"label": "台東・東方大鎮店",
+"addr": "台東市中興路二段402-1號",
+"rating": 4.8,
+"count": 742,
+"cid": "16499987145491286050"
+},
+"知本店": {
+"code": "td-zhiben",
+"region": "台東",
+"county": "台東",
+"label": "台東・知本店",
+"addr": "台東市知本路三段642號",
+"rating": 4.5,
+"count": 28,
+"cid": "656935794344546762"
+},
+"都蘭店": {
+"code": "td-dulan",
+"region": "台東",
+"county": "台東",
+"label": "台東・都蘭店",
+"addr": "台東縣東河鄉都蘭 87號",
+"rating": 4.4,
+"count": 571,
+"cid": "1590612478201057846"
+},
+"豐田店": {
+"code": "td-fengtian",
+"region": "台東",
+"county": "台東",
+"label": "台東・豐田店",
+"addr": "台東市中興路四段428號",
+"rating": 4.6,
+"count": 682,
+"cid": "4317879743036793933"
+},
+"大南店": {
+"code": "td-danan",
+"region": "台東",
+"county": "台東",
+"label": "台東・大南店",
+"addr": "台東市中興路六段858號",
+"rating": 4.5,
+"count": 272,
+"cid": "15968064898158600974"
+},
+"太麻里店": {
+"code": "td-taimali",
+"region": "台東",
+"county": "台東",
+"label": "台東・太麻里店",
+"addr": "台東縣太麻里鄉太麻里街257號",
+"rating": 4.8,
+"count": 2224,
+"cid": "7171502892287597778"
+},
+"金崙店": {
+"code": "td-jinlun",
+"region": "台東",
+"county": "台東",
+"label": "台東・金崙店",
+"addr": "台東縣太麻里鄉金崙路396號",
+"rating": 4.9,
+"count": 1200,
+"cid": "15398886445961971232"
+},
+"綠島店": {
+"code": "td-ludao",
+"region": "台東",
+"county": "台東",
+"label": "台東・綠島店",
+"addr": "台東縣綠島鄉 138號",
+"rating": 4.4,
+"count": 341,
+"cid": "6809480009735974709"
+},
+"蘭嶼店": {
+"code": "td-lanyu",
+"region": "台東",
+"county": "台東",
+"label": "台東・蘭嶼店",
+"addr": "台東縣蘭嶼鄉",
+"rating": 3.6,
+"count": 58,
+"cid": "2244842716324236605"
+},
+"台東大武店": {
+"code": "td-dawu",
+"region": "台東",
+"county": "台東",
+"label": "台東・大武店",
+"addr": "台東縣大武鄉復興路57號",
+"rating": 4.7,
+"count": 459,
+"cid": "4570186570880987541"
+},
+"台北NEW長春店": {
+"code": "tp-changchun",
+"region": "外縣市",
+"county": "台北",
+"label": "台北・NEW長春店",
+"addr": "台北市伊通街127-4號",
+"rating": 4.3,
+"count": 314,
+"cid": "4644274682892033884"
+},
+"新北汐止湖前店": {
+"code": "ntp-xizhi",
+"region": "外縣市",
+"county": "新北",
+"label": "新北・汐止湖前店",
+"addr": "新北市汐止區康寧街459巷9號",
+"rating": 4.3,
+"count": 52,
+"cid": "17054618393158779508"
+},
+"宜蘭東港店": {
+"code": "il-donggang",
+"region": "外縣市",
+"county": "宜蘭",
+"label": "宜蘭・東港店",
+"addr": "宜蘭市東港路二段276號1樓",
+"rating": 4.8,
+"count": 445,
+"cid": "11409468110404560274"
+},
+"頭份中正店": {
+"code": "ml-toufen",
+"region": "外縣市",
+"county": "苗栗",
+"label": "苗栗・頭份中正店",
+"addr": "苗栗縣頭份市中正路142號",
+"rating": 4.1,
+"count": 48,
+"cid": "9889453609677483727"
+},
+"台中漢口店": {
+"code": "tc-hankou",
+"region": "外縣市",
+"county": "台中",
+"label": "台中・漢口店",
+"addr": "台中市漢口路二段2之1號1樓",
+"rating": 4.8,
+"count": 311,
+"cid": "11924383767285619013"
+},
+"台中大里店": {
+"code": "tc-dali",
+"region": "外縣市",
+"county": "台中",
+"label": "台中・大里店",
+"addr": "台中市大里區東榮路463號",
+"rating": 4.3,
+"count": 86,
+"cid": "14425523091555579237"
+},
+"彰化和美店": {
+"code": "ch-hemei",
+"region": "外縣市",
+"county": "彰化",
+"label": "彰化・和美店",
+"addr": "彰化縣和美鎮彰美路六段69號",
+"rating": 4.8,
+"count": 193,
+"cid": "657395836180637332"
+},
+"台南安平店": {
+"code": "tn-anping",
+"region": "外縣市",
+"county": "台南",
+"label": "台南・安平店",
+"addr": "台南市安平路578號",
+"rating": 4.3,
+"count": 291,
+"cid": "5789101905250383695"
+},
+"台南南科店": {
+"code": "tn-nanke",
+"region": "外縣市",
+"county": "台南",
+"label": "台南・南科店",
+"addr": "台南市忠孝路4號（南科）",
+"rating": 4.7,
+"count": 84,
+"cid": "979277838885763289"
+},
+"高雄楠梓德賢店": {
+"code": "ks-nanzi",
+"region": "外縣市",
+"county": "高雄",
+"label": "高雄・楠梓德賢店",
+"addr": "高雄市楠梓區德賢路271號",
+"rating": 4.9,
+"count": 965,
+"cid": "3014009923542345248"
+},
+"高雄岡山壽天店": {
+"code": "ks-gangshan",
+"region": "外縣市",
+"county": "高雄",
+"label": "高雄・岡山壽天店",
+"addr": "高雄市岡山區壽天路43號",
+"rating": 4.8,
+"count": 834,
+"cid": "5939894037305038959"
+},
+"高雄仁武仁雄店": {
+"code": "ks-renwu",
+"region": "外縣市",
+"county": "高雄",
+"label": "高雄・仁武仁雄店",
+"addr": "高雄市仁武區仁雄路37-17號",
+"rating": 4.8,
+"count": 119,
+"cid": "1048810506321916320"
+},
+"高雄武廟旗艦店": {
+"code": "ks-wumiao",
+"region": "外縣市",
+"county": "高雄",
+"label": "高雄・武廟旗艦店",
+"addr": "高雄市武廟路98號",
+"rating": 4.7,
+"count": 395,
+"cid": "8732308398463960685"
+},
+"高雄五甲店": {
+"code": "ks-wujia",
+"region": "外縣市",
+"county": "高雄",
+"label": "高雄・五甲店",
+"addr": "高雄市五甲三路107號",
+"rating": 5.0,
+"count": 383,
+"cid": "705717723424129810"
+},
+"屏東潮州延平店": {
+"code": "pt-chaozhou",
+"region": "外縣市",
+"county": "屏東",
+"label": "屏東・潮州延平店",
+"addr": "屏東縣潮州鎮延平路71號",
+"rating": 4.7,
+"count": 336,
+"cid": "8220530094470836256"
+},
+"屏東大武店": {
+"code": "pt-dawu",
+"region": "外縣市",
+"county": "屏東",
+"label": "屏東・大武店",
+"addr": "屏東縣屏東市",
+"rating": 4.6,
+"count": 295,
+"cid": "12164877818602792295"
+}
+};
+const OLD_CID = {"台東屈臣氏店": "5860984559413423577", "台東新站店": "2476730144238221061", "台東中興總店": "8799030423133542193", "台東卑南店": "11384799902432679123"};
+
+// 新增門市：Google 地圖頁面上可讀到的最新評論（改寫摘要）
+const EXTRA = [
+['富里店','2026-08',1,-1,['電話外送','做錯漏料','服務態度'],[],'電話訂飲料話還沒說完就被掛斷，取餐時飲料又做錯，店員表情冷淡，表示不會再光顧',0],
+['富里店','2026-08',5,1,['口味茶香','分店落差'],['洛神'],'富里分店的洛神花茶和在台東喝到的一樣好喝，推薦路過時試試',0],
+['富里店','2026-06',5,1,['口味茶香'],['山楂烏龍'],'最喜歡山楂烏龍，很高興富里也有這家店',0],
+['富里店','2026-11',5,1,['口味茶香','配料'],['珍珠奶茶'],'珍珠奶茶好喝',0],
+['池上店','2026-12',4,1,['口味茶香'],['紅烏龍'],'聽說是到台東必喝的飲料店，點了招牌紅烏龍覺得不錯，推薦來台東的人試試',0],
+['池上店','2026-10',5,1,['口味茶香','價格CP值'],['梅子綠茶'],'池上手搖飲店不多，梅子綠茶 45 元，大熱天喝很解渴',0],
+['池上店','2026-11',4,1,['口味茶香'],['奶蓋紅烏龍','洛神'],'這家沒有蘋果系列，但招牌奶蓋烏龍很好喝，洛神花茶也不錯',0],
+['成功店','2026-07',1,-1,['等候出餐','服務態度'],['珍珠奶茶'],'自己點的兩杯正在製作時，另一位客人以趕時間為由要求三杯珍奶先做；評論者對店家處理出杯順序的方式不滿（原文較長，請點原文）',0],
+['成功店','2026-10',5,1,['口味茶香','服務態度'],['奶蓋紅烏龍'],'奶蓋紅烏龍很好喝、店員很客氣；杯蓋設計讓奶蓋和茶一起入口，口感很好',0],
+['成功店','2026-06',5,1,['口味茶香'],['奶蓋'],'一天內把奶蓋系列喝過一輪，第一次喝就喜歡上',0]
+];
+
+
+</script>
+<script>
+"use strict";
+// ---------- 基本資料 ----------
+const TODAY = '2026-12';
+const STORE_META = {
+  '東大門店':{code:'dongdamen',region:'花蓮',addr:'花蓮市中山路102號',pid:'ChIJWRYIb2SfaDQR-Qw8I5NkE18'},
+  '吉安店':{code:'jian',region:'花蓮',addr:'吉安鄉中華路二段217號',pid:'ChIJB1Q0u3efaDQRMz59yDSeUI4'},
+  '國聯店':{code:'guolian',region:'花蓮',addr:'花蓮市國聯五路54號',pid:'ChIJHaHV1smfaDQRugB3eiX3eE4'},
+  '花商店':{code:'huashang',region:'花蓮',addr:'花蓮市中山路416號',pid:'ChIJeTGVU7ifaDQRDY6bUtdYrFw'},
+  '東華店':{code:'donghua',region:'花蓮',addr:'中正路168號（東華大學旁）',pid:'ChIJU-aYNOejaDQROx2t0iSqJE0'},
+  '南埔店':{code:'nanpu',region:'花蓮',addr:'中正路一段86號',pid:'ChIJqxkrD4WfaDQR9LF_vAOQ6WA'},
+  '中山慈濟店':{code:'zhongshan',region:'花蓮',addr:'花蓮市中山路879號',pid:'ChIJjcWs9LGfaDQR0hFf640Zn90'},
+  '太昌店':{code:'taichang',region:'花蓮',addr:'建國路二段251號',pid:'ChIJMwEeQA-faDQRLWuirjjlNzM'},
+  '中美店':{code:'zhongmei',region:'花蓮',addr:'花蓮市中美路81之1號'},
+  '台東中興總店':{code:'td-zhongxing',region:'台東',addr:'台東市中興路一段132號'},
+  '台東屈臣氏店':{code:'td-zhengqi',region:'台東',addr:'台東市正氣路150號'},
+  '台東新站店':{code:'td-xinzhan',region:'台東',addr:'台東市文昌路2-1號'},
+  '台東卑南店':{code:'td-beinan',region:'台東',addr:'台東市更生北路186號'},
+  '台東商校店':{code:'td-shangxiao',region:'台東',addr:'台東市正氣路453號'}
+};
+// 原本 14 家（已完成明細分析）＋其餘 34 家（2026-12-08 從 Google 地圖補齊）
+Object.entries(STORE_META).forEach(([k,m])=>{ m.county=m.region; m.label=(m.region==='台東'?'台東・'+k.replace(/^台東/,''):'花蓮・'+k); if(OLD_CID[k]) m.cid=OLD_CID[k]; m.detail=true; });
+Object.entries(LITE_STORES).forEach(([k,m])=>{ STORE_META[k]=Object.assign({lite:true}, m); });
+const REGIONS=['花蓮','台東','外縣市'];
+const CODE2STORE = Object.fromEntries(Object.entries(STORE_META).map(([k,v])=>[v.code,k]));
+const short = s => s.replace(/^台東/,'');
+const disp = s => (STORE_META[s] ? STORE_META[s].label : s);
+// 允許用「池上店」「台東・池上店」「池上」等寫法對應到門市
+function matchStore(name){ name=String(name||'').trim(); if(!name) return ''; if(STORE_META[name]) return name; const n=name.replace(/[\s・\-－]/g,''); for(const [k,m] of Object.entries(STORE_META)){ if(m.label.replace(/[・]/g,'')===n || m.code===name) return k; } const hit=Object.keys(STORE_META).filter(k=>n.includes(k.replace(/^(台東|台北|新北|宜蘭|台中|彰化|台南|高雄|屏東)/,'').replace(/店$/,''))); return hit.length===1? hit[0] : name; }
+const mapUrl = s => { const m=STORE_META[s]||{}; if(m.cid) return 'https://maps.google.com/?cid='+m.cid; let u='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('叮哥茶飲 '+short(s)); if(m.pid) u+='&query_place_id='+m.pid; return u; };
+const TOPICS = ['口味茶香','甜度冰塊','配料','做錯漏料','服務態度','等候出餐','價格CP值','食安衛生','電話外送','營業資訊','付款方式','分店落差','評論活動','環境動線','營養資訊','其他'];
+const SENT = {'1':'正面','0':'中立','-1':'負面'};
+const LEX_NAME = {'口味茶香':'口味茶香','服務態度':'服務態度','甜度冰塊':'甜度冰塊','配料':'配料（含漏加）','等候出餐':'等候出餐','價格':'價格','飲料做錯':'飲料做錯','電話線上點餐':'電話／線上點餐','外送包裝':'外送包裝','環境衛生':'環境衛生'};
+const ylabel = d => /^\d+y$/.test(d) ? parseInt(d)+'年前' : d;
+function sortKey(d){ let m; if((m=/^(\d{4})-(\d{2})$/.exec(d))) return +m[1]*12 + +m[2]; if((m=/^(\d+)年前$/.exec(d))) return (2026-+m[1])*12+6; if((m=/^(\d{4})$/.exec(d))) return +m[1]*12+6; return 0; }
+const isRecent = d => /^2026-/.test(d||'');
+function hash(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); }
+
+// 店家統計
+function mkDetail(k,v){
+  const n=v.h.reduce((a,b)=>a+b,0), sm=v.h.reduce((a,b,i)=>a+b*(i+1),0);
+  const avg=sm/n, r12=v.r12[0]? v.r12[1]/v.r12[0] : null;
+  const topNeg = Object.entries(v.neg).sort((a,b)=>b[1]-a[1])[0];
+  let status='good';
+  if(r12!==null && (r12<3.8 || avg-r12>=0.8)) status='crit'; else if(r12!==null && r12<4.4) status='warn';
+  const m=STORE_META[k];
+  return {key:k, code:m.code, region:m.region, county:m.county, n, avg, r12, r12n:v.r12[0], r12neg:v.r12[2], negPct:(v.h[0]+v.h[1])/n, collected:v.c, withText:v.wt, topNeg: topNeg? topNeg[0]:'—', status, raw:v, detail:true};
+}
+function mkLite(k,m){
+  const h=m.h||null; const n=h? h.reduce((a,b)=>a+b,0) : m.count; const avg=h? h.reduce((a,b,i)=>a+b*(i+1),0)/n : m.rating;
+  return {key:k, code:m.code, region:m.region, county:m.county, n, avg, r12:null, r12n:0, r12neg:0, negPct:h?(h[0]+h[1])/n:null, collected:0, withText:0, topNeg:'—', status: avg<4.0?'warn':'na', raw:{h, kw:m.kw||[], t:{}, neg:{}, dr:{}, r12:[0,0,0], cd:[0,0,0,0,0]}, detail:false};
+}
+const STORES = Object.entries(GOOGLE_AGG).map(([k,v])=>mkDetail(k,v)).concat(Object.entries(LITE_STORES).map(([k,m])=>mkLite(k,m)));
+const DETAIL_STORES = STORES.filter(s=>s.detail);
+const storeOf = k => STORES.find(s=>s.key===k);
+
+// 評論資料
+const LOW = [].concat(LOW_A,LOW_B,LOW_C,LOW_D,LOW_E,LOW_F);
+let REVIEWS = LOW.concat(POS, EXTRA).map(r=>({id:'g'+hash(r[0]+r[1]+r[2]+r[6]), plat:'Google 地圖', store:r[0], date:ylabel(r[1]), rating:r[2], sent:r[3], topics:r[4], drinks:r[5], sum:r[6], rep:r[7], url:mapUrl(r[0]), src:'seed'}))
+  .concat(REVIEWS_RAW.filter(r=>r[0]!=='Google 地圖').map(r=>({id:'s'+hash(r[0]+r[1]+r[2]+r[7]), plat:r[0], store:r[1], date:r[2], rating:r[3], sent:r[4], topics:r[5], drinks:r[6], sum:r[7], url:r[8], src:'seed'})));
+const NOTEXT = []; Object.entries(LOW_NOTEXT).forEach(([k,arr])=>arr.forEach(([r,d])=>NOTEXT.push({store:k, rating:r, date:ylabel(d)})));
+function loadImported(){ try{ return JSON.parse(localStorage.getItem('dinggo_imported')||'[]'); }catch(e){ return []; } }
+function saveImported(arr){ try{ localStorage.setItem('dinggo_imported', JSON.stringify(arr)); }catch(e){} }
+let IMPORTED = loadImported();
+let CLOUD = [];
+const allReviews = () => REVIEWS.concat(IMPORTED, CLOUD);
+const isUrgent = r => r.urgent || ((r.topics||[]).includes('食安衛生') && r.sent===-1);
+const actionable = r => (r.sent===-1 && (r.rating===null || r.rating===undefined || r.rating<=3)) || isUrgent(r);
+
+// 處理狀態（存在這台電腦）
+const ST_LABEL = {todo:'未處理', doing:'處理中', done:'已改善'};
+let STATUS = (()=>{ try{ return JSON.parse(localStorage.getItem('dinggo_status')||'{}'); }catch(e){ return {}; } })();
+const getSt = r => STATUS[r.id] || 'todo';
+function setSt(id, v, fromCloud){ STATUS[id]=v; try{ localStorage.setItem('dinggo_status', JSON.stringify(STATUS)); }catch(e){} if(!fromCloud && typeof cloudPushStatus==='function') cloudPushStatus(id, v); }
+
+// ---------- 小工具 ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (x,d=2) => (x===null||x===undefined||isNaN(x))? '—' : Number(x).toFixed(d);
+const nf = n => Number(n).toLocaleString('zh-TW');
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML=html; tip.style.display='block'; const w=tip.offsetWidth, h=tip.offsetHeight; let x=e.clientX+14, y=e.clientY+14; if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14; tip.style.left=x+'px'; tip.style.top=y+'px'; }
+function hideTip(){ tip.style.display='none'; }
+function bindTips(root){ root.querySelectorAll('[data-tip]').forEach(el=>{ el.addEventListener('mousemove',e=>showTip(e, el.getAttribute('data-tip'))); el.addEventListener('mouseleave',hideTip); }); }
+const svgNS='http://www.w3.org/2000/svg';
+function statusHtml(s){ if(s==='na') return '<span class="status s-na"><span class="dot">…</span>待匯入</span>'; return s==='crit'? '<span class="status s-crit"><span class="dot">!</span>警示</span>' : s==='warn'? '<span class="status s-warn"><span class="dot">!</span>注意</span>' : '<span class="status s-good"><span class="dot">✓</span>良好</span>'; }
+function stars(r){ if(!r) return ''; return '<span class="stars" aria-label="'+r+' 顆星">'+'★'.repeat(r)+'<span style="opacity:.25">'+'★'.repeat(5-r)+'</span></span>'; }
+const SANDBOX = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
+async function download(name, text, type){
+  if(SANDBOX){ try{ await navigator.clipboard.writeText(text); toast('預覽模式無法下載檔案，已把 '+name+' 的內容複製到剪貼簿，可貼到 Excel 或試算表。'); }catch(e){ toast('預覽模式無法下載，請在自己架設的網站上使用匯出功能。'); } return; }
+  return realDownload(name, text, type);
+}
+function toast(t){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:10px;font-size:14px;z-index:100;max-width:90vw'; document.body.appendChild(el);} el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',4200); }
+function realDownload(name, text, type){ const b=new Blob(['﻿'+text],{type:type||'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
+const csvCell = v => '"'+String(v??'').replace(/"/g,'""')+'"';
+
+
+// ---------- 圖表 ----------
+function hbar(el, items, opt={}){
+  const W=560, rowH=opt.rowH||30, padL=opt.padL||120, padR=56, H=items.length*rowH+8;
+  const max = opt.max || Math.max(...items.map(d=>d.v))*1.05;
+  const color = opt.color || 'var(--s1)';
+  let g='';
+  items.forEach((d,i)=>{
+    const y=i*rowH+4, bw=Math.max(2,(W-padL-padR)*d.v/max), bh=rowH-12;
+    g+=`<g data-tip="${esc(d.tip||('<b>'+d.label+'</b>'+d.v))}"><rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>`+
+       `<text x="${padL-10}" y="${y+bh/2+5}" text-anchor="end" font-size="13" fill="var(--ink)">${esc(d.label)}</text>`+
+       `<path d="M${padL},${y} h${bw-4} a4,4 0 0 1 4,4 v${bh-8} a4,4 0 0 1 -4,4 h-${bw-4} z" fill="${d.color||color}"/>`+
+       `<text x="${padL+bw+6}" y="${y+bh/2+5}" font-size="12.5" fill="var(--ink-2)" style="font-variant-numeric:tabular-nums">${esc(d.vl??d.v)}</text></g>`;
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria||'長條圖')}"><line x1="${padL}" x2="${padL}" y1="0" y2="${H}" stroke="var(--axis)"/>${g}</svg>`;
+  bindTips(el);
+}
+function dumbbell(el, rows){
+  const W=560, rowH=30, padL=118, padR=40, top=22, H=rows.length*rowH+top+6;
+  const x=v=> padL + (W-padL-padR)*(v-1)/4;
+  let g='';
+  [1,2,3,4,5].forEach(t=>{ g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${top-6}" y2="${H}" stroke="var(--grid)"/><text x="${x(t)}" y="12" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${t}★</text>`; });
+  rows.forEach((r,i)=>{
+    const y=top+i*rowH+rowH/2; const a=x(r.avg), b=r.r12!==null? x(r.r12):a;
+    const t=`<b>${esc(disp(r.key))}</b>Google 總評分 ${fmt(r.avg)}★（${nf(r.n)} 則）<br>近 12 個月 ${fmt(r.r12)}★（${r.r12n} 則，其中 1–2★ ${r.r12neg} 則）`;
+    g+=`<g data-tip="${esc(t)}"><rect x="0" y="${y-rowH/2}" width="${W}" height="${rowH}" fill="transparent"/>`+
+       `<text x="${padL-12}" y="${y+4.5}" text-anchor="end" font-size="13" fill="var(--ink)">${esc(disp(r.key))}</text>`+
+       `<line x1="${Math.min(a,b)}" x2="${Math.max(a,b)}" y1="${y}" y2="${y}" stroke="var(--axis)" stroke-width="2"/>`+
+       `<circle cx="${a}" cy="${y}" r="6" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>`+
+       `<circle cx="${b}" cy="${y}" r="6" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/>`+
+       `<text x="${b + (b<a? -10: 10)}" y="${y+4.5}" text-anchor="${b<a?'end':'start'}" font-size="11.5" fill="var(--ink-2)">${fmt(r.r12,1)}</text></g>`;
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="各門市總評分與近12個月評分比較">${g}</svg>`;
+  bindTips(el);
+}
+function vbars(el, items, opt={}){
+  const W=560, H=opt.H||150, padB=22, padT=16, padL=8;
+  const max=Math.max(...items.map(d=>d.v))*1.1; const bw=(W-padL)/items.length;
+  let g=`<line x1="${padL}" x2="${W}" y1="${H-padB}" y2="${H-padB}" stroke="var(--axis)"/>`;
+  items.forEach((d,i)=>{
+    const h=(H-padB-padT)*d.v/max, x0=padL+i*bw+bw*0.18, w=bw*0.64, y=H-padB-h;
+    g+=`<g data-tip="${esc(d.tip)}"><rect x="${padL+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>`+
+       `<path d="M${x0},${H-padB} v-${Math.max(0,h-4)} a4,4 0 0 1 4,-4 h${w-8} a4,4 0 0 1 4,4 v${Math.max(0,h-4)} z" fill="${d.color||opt.color||'var(--s1)'}"/>`+
+       `<text x="${x0+w/2}" y="${H-6}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${esc(d.label)}</text>`+
+       (d.show? `<text x="${x0+w/2}" y="${y-5}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${d.v}</text>`:'')+`</g>`;
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria||'')}">${g}</svg>`; bindTips(el);
+}
+function line(el, items, opt={}){
+  const W=560, H=opt.H||150, padB=22, padT=14, padL=34, padR=10;
+  const lo=opt.min, hi=opt.max; const bw=(W-padL-padR)/items.length;
+  const X=i=>padL+bw*i+bw/2, Y=v=>padT+(H-padB-padT)*(1-(v-lo)/(hi-lo));
+  let g='';
+  for(let t=lo;t<=hi+1e-9;t+=opt.step){ g+=`<line x1="${padL}" x2="${W-padR}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${padL-6}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${t.toFixed(1)}</text>`; }
+  g+=`<path d="${items.map((d,i)=>(i?'L':'M')+X(i)+','+Y(d.v)).join(' ')}" fill="none" stroke="${opt.color||'var(--s1)'}" stroke-width="2"/>`;
+  items.forEach((d,i)=>{ g+=`<g data-tip="${esc(d.tip)}"><rect x="${X(i)-bw/2}" y="0" width="${bw}" height="${H}" fill="transparent"/><circle cx="${X(i)}" cy="${Y(d.v)}" r="4.5" fill="${opt.color||'var(--s1)'}" stroke="var(--surface)" stroke-width="2"/><text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${esc(d.label)}</text></g>`; });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria||'')}">${g}</svg>`; bindTips(el);
+}
+
+
+// ---------- 共用：評論卡片 ----------
+function sevClass(r){ if(r.rating===1) return 'sev1'; if(r.rating===2) return 'sev2'; if(r.rating===3 && r.sent===-1) return 'sev3'; if(isUrgent(r)) return 'sev1'; return ''; }
+function rvCard(r, opt={}){
+  const act = actionable(r); const st = getSt(r);
+  const badge = r.rating===1? '<span class="badge b1">1★ 需改善</span>' : r.rating===2? '<span class="badge b2">2★ 需改善</span>' : (r.rating===3 && r.sent===-1)? '<span class="badge b3">3★ 待留意</span>' : '';
+  return `<div class="rv ${sevClass(r)} ${act&&st==='done'?'is-done':''}" data-id="${esc(r.id)}">
+    <div class="top">${badge}${isUrgent(r)?'<span class="badge b1">⚠ 食安／衛生</span>':''}<span class="plat">${esc(r.plat)}</span>${opt.showStore!==false?(STORE_META[r.store]?`<a href="#store-${STORE_META[r.store].code}">${esc(disp(r.store))}</a>`:`<span>${esc(r.store)}</span>`):''}<span>${esc(r.date)}</span>${stars(r.rating)}<span class="pill ${r.sent===1?'pos':r.sent===-1?'neg':'neu'}">${SENT[String(r.sent)]}</span>${r.rep?'<span class="pill">店家已回覆</span>':''}${r.src==='import'?'<span class="pill">匯入・'+esc(r.engine||'')+'</span>':''}${r.src==='cloud'?'<span class="pill">☁ 雲端・'+esc(r.engine||'')+'</span>':''}</div>
+    <div class="side">${act?`<select class="st st-${st}" data-id="${esc(r.id)}" aria-label="處理狀態">${Object.entries(ST_LABEL).map(([k,v])=>`<option value="${k}" ${k===st?'selected':''}>${v}</option>`).join('')}</select>`:''}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" class="count">原文 ↗</a>`:''}</div>
+    <div class="sum">${esc(r.sum)}</div>
+    ${r.suggestion?`<div class="ev" style="grid-column:1/-1">💡 建議：${esc(r.suggestion)}</div>`:''}
+    <div class="tags">${(r.topics||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join('')}${(r.drinks||[]).map(d=>`<span class="pill">🥤 ${esc(d)}</span>`).join('')}</div>
+  </div>`;
+}
+function bindStatus(root, after){
+  root.querySelectorAll('select.st').forEach(sel=>sel.onchange=()=>{ setSt(sel.dataset.id, sel.value); sel.className='st st-'+sel.value; const card=sel.closest('.rv'); if(card) card.classList.toggle('is-done', sel.value==='done'); if(after) after(); });
+}
+const storeLow = k => allReviews().filter(r=>r.store===k && r.rating!=null && r.rating<=3);
+const inTodo = r => actionable(r) && (r.plat==='Google 地圖' || r.src==='import' || r.src==='cloud');
+function pendingCount(k){ return allReviews().filter(r=>(!k||r.store===k) && inTodo(r) && getSt(r)!=='done' && isRecent(r.date)).length; }
+
+// ---------- 總覽 ----------
+function renderOverview(){
+  const totN=STORES.reduce((a,s)=>a+s.n,0), totS=STORES.reduce((a,s)=>a+s.avg*s.n,0);
+  const r12n=DETAIL_STORES.reduce((a,s)=>a+s.r12n,0), r12s=DETAIL_STORES.reduce((a,s)=>a+s.raw.r12[1],0), r12neg=DETAIL_STORES.reduce((a,s)=>a+s.r12neg,0);
+  const collected=DETAIL_STORES.reduce((a,s)=>a+s.collected,0);
+  const byReg=REGIONS.map(g=>g+' '+STORES.filter(s=>s.region===g).length).join('、');
+  const one12 = allReviews().filter(r=>r.plat==='Google 地圖'&&r.rating===1&&isRecent(r.date)).length + NOTEXT.filter(r=>r.rating===1&&isRecent(r.date)).length;
+  $('#kpis').innerHTML = [
+    ['Google 評分總數', nf(totN), `全台 ${STORES.length} 家門市（${byReg}）`],
+    ['全品牌 Google 平均', fmt(totS/totN)+'★', `明細分析的 ${DETAIL_STORES.length} 家：近 12 個月 ${fmt(r12s/r12n)}★（${r12n} 則）`],
+    ['近 12 個月 1★ 評論', one12+' 則', `明細分析的 ${DETAIL_STORES.length} 家 1–2★ 共 ${r12neg} 則，佔 ${fmt(100*r12neg/r12n,1)}%`],
+    ['近 12 個月待處理', pendingCount()+' 則', '<a href="#todo">到「待改善評論」處理 →</a>']
+  ].map(k=>`<div class="card kpi"><div class="label">${k[0]}</div><div class="value">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
+  const worst = STORES.filter(s=>s.r12!==null && s.r12n>=10).sort((a,b)=>(a.r12-a.avg)-(b.r12-b.avg))[0];
+  $('#overview-alert').innerHTML = `<b>⚠ AI 警示：</b><a href="#store-${worst.code}">${esc(disp(worst.key))}</a> 在 Google 上總評分 ${fmt(worst.avg)}★ 看起來很好，但近 12 個月只有 <b>${fmt(worst.r12)}★</b>（${worst.r12n} 則中 ${worst.r12neg} 則是 1–2★），幾乎都在抱怨服務態度。只看總分會錯過正在惡化的門市。`;
+  renderStoreGrid($('#store-grid'), '', {attention:true});
+  dumbbell($('#ch-dumbbell'), DETAIL_STORES.slice().sort((a,b)=>(a.r12??9)-(b.r12??9)));
+  const neg={}; STORES.forEach(s=>Object.entries(s.raw.neg).forEach(([k,v])=>neg[k]=(neg[k]||0)+v));
+  const NEG_COLLECTED = STORES.reduce((a,s)=>a+s.raw.cd[0]+s.raw.cd[1],0);
+  const items=Object.entries(neg).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>({label:LEX_NAME[k]||k, v, color:i===0?'var(--s2)':undefined, tip:`<b>${LEX_NAME[k]||k}</b>${v} 則 1–2★ 評論提到`}));
+  $('#neg-count').textContent = `在已分析的 ${NEG_COLLECTED} 則 1–2★ 評論裡，有 ${neg['服務態度']} 則提到服務態度（${fmt(100*neg['服務態度']/NEG_COLLECTED,0)}%），是第一大負評來源。`;
+  hbar($('#ch-neg'), items, {aria:'負評主題排行', padL:128});
+  const months=['01','02','03','04','05','06','07','08','09','10','11','12'];
+  const mm=months.map(m=>{ let n=0,s=0; Object.values(GOOGLE_AGG).forEach(v=>{ const t=v.t['2026-'+m]; if(t){n+=t[0]; s+=t[1];} }); return {m, n, avg:n? s/n : null}; });
+  vbars($('#ch-month-n'), mm.map(d=>({label:+d.m+'月', v:d.n, show:true, tip:`<b>2026 年 ${+d.m} 月</b>${d.n} 則評論・平均 ${fmt(d.avg)}★`+(d.m==='12'?'<br>（12 月資料只到 12/8）':'')})), {aria:'每月評論數'});
+  line($('#ch-month-avg'), mm.map(d=>({label:+d.m+'月', v:d.avg, tip:`<b>2026 年 ${+d.m} 月</b>平均 ${fmt(d.avg)}★（${d.n} 則）`})), {min:3.0,max:5.0,step:0.5,aria:'每月平均星等'});
+  const dr={}; Object.values(GOOGLE_AGG).forEach(v=>Object.entries(v.dr).forEach(([k,c])=>{ if(k!=='烏龍') dr[k]=(dr[k]||0)+c; }));
+  const NAME={'洛神':'洛神系列','柳橙':'柳橙綠／柳橙系列','鮮奶':'鮮奶（初鹿鮮奶）','梅':'梅子／脆梅','紅烏龍':'紅烏龍系列','奶蓋':'奶蓋系列'};
+  hbar($('#ch-drinks'), Object.entries(dr).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>({label:NAME[k]||k, v, tip:`<b>${NAME[k]||k}</b>被提到 ${v} 次`})), {aria:'品項提及排行', padL:140});
+}
+const ST_ORDER={crit:0,warn:1,good:2,na:3};
+function scardHtml(s){
+  const p=pendingCount(s.key);
+  if(s.detail){
+    const one=storeLow(s.key).filter(r=>r.rating===1&&isRecent(r.date)).length + NOTEXT.filter(r=>r.store===s.key&&r.rating===1&&isRecent(r.date)).length;
+    return `<a class="scard st-${s.status}" href="#store-${s.code}">
+      <div class="sc-top"><span class="sc-name">${esc(disp(s.key))}</span>${statusHtml(s.status)}</div>
+      <div class="sc-mid"><span class="sc-big">${fmt(s.r12,1)}<small>★</small></span><span class="sc-sub">近 12 個月<br>總評分 ${fmt(s.avg,2)}★・${nf(s.n)} 則</span></div>
+      <div class="sc-foot"><span class="${one?'red':''}">近 12 月 1★：${one} 則</span><span class="${p?'red':''}">待處理：${p} 則</span></div>
+    </a>`;
+  }
+  const h=s.raw.h; const got=allReviews().filter(r=>r.store===s.key).length;
+  return `<a class="scard st-${s.status}" href="#store-${s.code}">
+      <div class="sc-top"><span class="sc-name">${esc(disp(s.key))}</span>${statusHtml(s.status)}</div>
+      <div class="sc-mid"><span class="sc-big">${fmt(s.avg,1)}<small>★</small></span><span class="sc-sub">Google 總評分<br>${nf(s.n)} 則評分</span></div>
+      <div class="sc-foot"><span class="${h&&h[0]?'red':''}">${h? '1★ 共 '+h[0]+' 則' : (got? '已收錄 '+got+' 則' : '評論明細待匯入')}</span><span class="${p?'red':''}">待處理：${p} 則</span></div>
+    </a>`;
+}
+function sortStores(arr){ return arr.slice().sort((a,b)=>ST_ORDER[a.status]-ST_ORDER[b.status] || (a.r12??a.avg)-(b.r12??b.avg)); }
+function renderStoreGrid(el, region, opt={}){
+  if(opt.attention){
+    const list=sortStores(STORES.filter(s=>s.status==='crit'||s.status==='warn'));
+    el.innerHTML = list.map(scardHtml).join('') + `<a class="scard st-na more" href="#stores"><div class="sc-top"><span class="sc-name">看全部 ${STORES.length} 家門市 →</span></div><div class="sc-sub" style="margin-top:8px">${REGIONS.map(g=>g+' '+STORES.filter(s=>s.region===g).length+' 家').join('・')}</div></a>`;
+    return;
+  }
+  const regs = region? [region] : REGIONS;
+  el.innerHTML = regs.map(g=>{ const list=sortStores(STORES.filter(s=>s.region===g)); if(!list.length) return ''; return `<h4 class="grid-h">${g}<span class="count">（${list.length} 家）</span></h4>`+list.map(scardHtml).join(''); }).join('');
+}
+
+// ---------- 門市列表 ----------
+let storeSort={k:'r12',dir:1};
+function renderStores(){
+  const reg=$('#st-region').value;
+  renderStoreGrid($('#store-grid2'), reg);
+  const cols=[['key','門市'],['status','狀態'],['avg','Google 總評分','num'],['n','評分數','num'],['r12','近 12 個月','num'],['gap','落差','num'],['one','1★ 總數','num'],['pend','待處理','num'],['topNeg','主要負評主題'],['detail','資料']];
+  let rows=STORES.filter(s=>!reg||s.region===reg).map(s=>Object.assign({gap: s.r12===null? null : s.r12-s.avg, one:s.raw.h? s.raw.h[0] : null, pend:pendingCount(s.key)}, s));
+  const order=ST_ORDER;
+  rows.sort((a,b)=>{ const k=storeSort.k; let x=a[k], y=b[k]; if(k==='status'){x=order[x];y=order[y];} if(k==='detail'){x=x?0:1;y=y?0:1;} if(typeof x==='string') return storeSort.dir*x.localeCompare(y,'zh-Hant'); return storeSort.dir*((x??99)-(y??99)); });
+  $('#store-table').innerHTML = '<thead><tr>'+cols.map(c=>`<th class="${c[2]||''}" data-k="${c[0]}">${c[1]}${storeSort.k===c[0]?(storeSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>'+
+    rows.map(s=>`<tr class="clickrow" data-code="${s.code}"><td><a href="#store-${s.code}"><b>${esc(disp(s.key))}</b></a><div class="count" style="margin:0">${esc(STORE_META[s.key].addr)}</div></td><td>${statusHtml(s.status)}</td><td class="num">${fmt(s.avg, s.detail||s.raw.h?2:1)}</td><td class="num">${nf(s.n)}</td><td class="num"><b>${fmt(s.r12)}</b></td><td class="num" style="color:${s.gap<-0.5?'var(--crit-ink)':'inherit'}">${s.gap===null?'—':(s.gap>0?'+':'')+fmt(s.gap)}</td><td class="num">${s.one??'—'}</td><td class="num" style="color:${s.pend?'var(--crit-ink)':'inherit'}">${s.pend}</td><td>${esc(LEX_NAME[s.topNeg]||s.topNeg)}</td><td>${s.detail?'明細分析':'評分＋匯入'}</td></tr>`).join('')+'</tbody>';
+  $('#store-table').querySelectorAll('th').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; storeSort={k, dir: storeSort.k===k? -storeSort.dir : 1}; renderStores(); });
+  $('#store-table').querySelectorAll('tr.clickrow').forEach(tr=>tr.onclick=e=>{ if(e.target.closest('a')) return; go('store-'+tr.dataset.code); });
+}
+
+// ---------- 單一門市 ----------
+const ACTIONS = {
+  '服務態度':['客人到櫃檯 3 秒內招呼；忙碌時先說「請稍等，馬上為您點餐」','值班時不使用手機、不戴耳機','打烊前 30 分鐘內照常接單，賣完的品項主動說明'],
+  '做錯漏料':['出杯前對照杯貼「二次確認」甜度、冰塊、加料','加料最後放，放完在杯貼上劃記','有加珍珠類就自動附粗吸管'],
+  '甜度冰塊':['冰塊改用定量冰杓（去冰／微冰／少冰各有固定量）','糖量用定量糖機，每天開店校正'],
+  '口味茶香':['依煮茶 SOP 控制茶葉克數與浸泡時間','茶湯貼上製作時間，超過 4 小時不再使用','每天開店先試喝招牌品項'],
+  '等候出餐':['尖峰時段加派人力','使用號碼牌依序叫號，避免先點後拿','電話／外送單與現場單分開處理'],
+  '食安衛生':['停用鋼絲球等易掉屑的清潔工具','封口前目視檢查杯內有無異物','鮮奶開封時間與冷藏溫度每日記錄','寵物、兒童不得進入作業區'],
+  '營業資訊':['每月更新 Google 營業時間、公休與颱風天公告','缺貨時在 IG／LINE 即時公告','依熱賣時段調整備料量'],
+  '電話外送':['電話預訂設「專屬取餐區」，不必再排隊','外送出餐檢查吸管、杯數、加料','電話響三聲內接聽，點完覆誦確認'],
+  '付款方式':['導入行動支付（如 LINE Pay、街口）','結帳時主動詢問載具','開店前備足零錢'],
+  '分店落差':['向評價好的分店學習做法（例如吉安店的柳橙綠）','總店每月抽檢招牌品項'],
+  '價格CP值':['加料費與實際出杯一致','自備杯容量與折抵規則公告清楚'],
+  '配料':['珍珠依時段分批現煮，避免新舊混用','配料份量使用定量匙'],
+  '環境動線':['規劃排隊與取餐動線','降低店內音樂音量，方便聽清楚點單'],
+  '評論活動':['停止以贈品換取好評，改為邀請顧客留下真實心得']
+};
+let SD = {store:null, filter:'all', topic:'', sort:'new'};
+function monthsOf(key){ const t={}; allReviews().filter(r=>r.store===key && r.rating!=null && /^2026-/.test(r.date)).forEach(r=>{ t[r.date]=t[r.date]||[0,0]; t[r.date][0]++; t[r.date][1]+=r.rating; }); return t; }
+function renderStoreDetail(key){
+  SD.store=key; const s=storeOf(key); const m=STORE_META[key]; const v=s.raw;
+  const low=storeLow(key); const nt=NOTEXT.filter(r=>r.store===key);
+  const mine=allReviews().filter(r=>r.store===key);
+  const one12=low.filter(r=>r.rating===1&&isRecent(r.date)).length + nt.filter(r=>r.rating===1&&isRecent(r.date)).length;
+  $('#sd-head').innerHTML = `<a href="#stores" class="count">← 所有門市</a>
+    <div class="sd-title"><div><h2 style="margin:6px 0 2px">${esc(disp(key))}</h2><p class="sub" style="margin:0">${esc(m.addr)}・<a href="${mapUrl(key)}" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a></p></div>${statusHtml(s.status)}</div>`+
+    (s.detail? '' : `<div class="alert info" style="margin:10px 0 0"><b>這家門市目前收錄：</b>Google 總評分與評分數（2026-12-08）${v.h?'、完整星等分布':''}${mine.length?'、'+mine.length+' 則評論':''}。完整評論內文請接上「匯入・AI 分析」頁的<b>雲端資料庫</b>自動匯入，或把評論貼進去分析，就會出現在這一頁；也可以先<a href="${mapUrl(key)}" target="_blank" rel="noopener">到 Google 地圖看原文 ↗</a>。</div>`);
+  if(s.detail){
+    $('#sd-kpis').innerHTML = [
+      ['Google 總評分', fmt(s.avg)+'★', `${nf(s.n)} 則評分`],
+      ['近 12 個月平均', fmt(s.r12)+'★', `${s.r12n} 則，${s.r12===null?'':(s.r12>=s.avg?'高於':'低於')+'總評分 '+fmt(Math.abs(s.r12-s.avg))+'★'}`],
+      ['近 12 個月 1★', one12+' 則', `全部 1★ 共 ${v.h[0]} 則`],
+      ['待處理低分評論', pendingCount(key)+' 則', '近 12 個月、尚未標記「已改善」']
+    ].map(k=>`<div class="card kpi"><div class="label">${k[0]}</div><div class="value">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
+  } else {
+    const rated=mine.filter(r=>r.rating!=null); const r12=rated.filter(r=>isRecent(r.date)); const r12avg=r12.length? r12.reduce((a,r)=>a+r.rating,0)/r12.length : null;
+    $('#sd-kpis').innerHTML = [
+      ['Google 總評分', fmt(s.avg, v.h?2:1)+'★', `${nf(s.n)} 則評分`],
+      ['1★ 評論', v.h? v.h[0]+' 則' : '—', v.h? `1–2★ 佔 ${fmt(100*s.negPct,1)}%` : '星等分布待匯入'],
+      ['已收錄評論', mine.length+' 則', r12avg!==null? `今年 ${r12.length} 則，平均 ${fmt(r12avg)}★` : '來源：Google 頁面／雲端匯入'],
+      ['待處理低分評論', pendingCount(key)+' 則', '近 12 個月、尚未標記「已改善」']
+    ].map(k=>`<div class="card kpi"><div class="label">${k[0]}</div><div class="value">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
+  }
+  // 星等分布
+  const cls=['b1','b2','b3','',''];
+  if(v.h){ const tot=v.h.reduce((a,b)=>a+b,0);
+    $('#sd-dist').innerHTML = [5,4,3,2,1].map(i=>{ const c=v.h[i-1], p=100*c/tot; return `<div class="dist-row" data-tip="<b>${i}★</b>${c} 則（${fmt(p,1)}%）"><span class="dl">${i}★</span><span class="dbar"><i class="${cls[i-1]}" style="width:${Math.max(p,0.6)}%"></i></span><span class="dv">${nf(c)}<small>（${fmt(p,1)}%）</small></span></div>`; }).join('');
+    bindTips($('#sd-dist'));
+  } else $('#sd-dist').innerHTML='<p class="count">尚未取得這家店的星等分布。Google 顯示總評分 '+fmt(s.avg,1)+'★、共 '+nf(s.n)+' 則評分。</p>';
+  // 每月
+  const months=['01','02','03','04','05','06','07','08','09','10','11','12'];
+  const tt = s.detail? v.t : monthsOf(key);
+  if(Object.keys(tt).some(k=>/^2026-/.test(k))){
+    vbars($('#sd-month'), months.map(mo=>{ const t=tt['2026-'+mo]||[0,0]; const avg=t[0]? t[1]/t[0] : null; return {label:+mo+'月', v:t[0], show:t[0]>0, color: avg!==null && avg<3.5 ? 'var(--crit)' : 'var(--s1)', tip:`<b>2026 年 ${+mo} 月</b>${t[0]} 則評論${avg!==null?'・平均 '+fmt(avg)+'★':''}`}; }), {aria:'每月評論數', H:130});
+  } else $('#sd-month').innerHTML='<p class="count">今年還沒有收錄到這家店的評論。</p>';
+  // 抱怨 vs 稱讚
+  const negT={}; low.filter(r=>r.sent===-1).forEach(r=>(r.topics||[]).forEach(t=>negT[t]=(negT[t]||0)+1));
+  const negItems=Object.entries(negT).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,c],i)=>({label:k, v:c, color:i===0?'var(--s2)':undefined, tip:`<b>${k}</b>${c} 則低分評論提到`}));
+  if(negItems.length) hbar($('#sd-neg'), negItems, {aria:'抱怨主題', padL:96, rowH:26}); else $('#sd-neg').innerHTML='<p class="count">目前沒有文字低分評論。</p>';
+  let posItems;
+  if(POS_TOPICS[key]){ posItems=Object.entries(POS_TOPICS[key]).filter(([k])=>['口味茶香','服務態度','配料','等候出餐','價格','環境衛生','甜度冰塊'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,c])=>({label:LEX_NAME[k]||k, v:c, color:'var(--s3)', tip:`<b>${LEX_NAME[k]||k}</b>${c} 則 4–5★ 評論提到`})); }
+  else { const pt={}; mine.filter(r=>r.rating>=4||(r.rating==null&&r.sent===1)).forEach(r=>(r.topics||[]).forEach(t=>pt[t]=(pt[t]||0)+1)); posItems=Object.entries(pt).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,c])=>({label:k, v:c, color:'var(--s3)', tip:`<b>${k}</b>${c} 則好評提到`})); }
+  const kwHtml = (v.kw&&v.kw.length)? `<p class="count" style="margin:10px 0 4px">Google 評論關鍵字（Google 依全部評論統計的提及次數）</p><div class="kw">${v.kw.map(([w,c])=>`<span class="pill">${esc(w)} <b>${c}</b></span>`).join('')}</div>` : '';
+  if(posItems.length){ hbar($('#sd-pos'), posItems, {aria:'稱讚主題', padL:110, rowH:26}); if(kwHtml) $('#sd-pos').insertAdjacentHTML('beforeend', kwHtml); }
+  else $('#sd-pos').innerHTML = (kwHtml || '<p class="count">目前沒有收錄好評。</p>');
+  // AI 建議（近兩年低分評論）
+  const recentNeg={}; low.filter(r=>r.sent===-1 && (isRecent(r.date)||/^[12]年前$/.test(r.date))).forEach(r=>(r.topics||[]).forEach(t=>{ if(ACTIONS[t]) recentNeg[t]=(recentNeg[t]||0)+1; }));
+  const top=Object.entries(recentNeg).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  $('#sd-ai').innerHTML = top.length? top.map(([t,c],i)=>`<div class="sug"><div class="sug-h"><span class="prio ${i===0?'p1':'p2'}">${i===0?'優先':'其次'}</span><b>${esc(t)}</b><a href="#" class="count" data-topic="${esc(t)}">近兩年 ${c} 則低分評論 →</a></div><ul>${ACTIONS[t].map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`).join('') : (s.detail? '<p class="count">近兩年沒有需要處理的低分評論，請繼續保持。</p>' : '<p class="count">'+(mine.length? '目前收錄的 '+mine.length+' 則評論裡沒有需要處理的低分評論。' : '')+'評論陸續匯入後，AI 會依低分評論的主題自動列出這家店的改善重點。</p>');
+  $('#sd-ai').querySelectorAll('[data-topic]').forEach(a=>a.onclick=e=>{ e.preventDefault(); SD.topic=a.dataset.topic; SD.filter='low'; $('#sd-topic').value=SD.topic; syncChips(); renderStoreReviews(); $('#sd-reviews-h').scrollIntoView({behavior:'smooth'}); });
+  // 評論
+  SD.filter='all'; SD.topic=''; SD.sort='low';
+  const tset=new Set(); mine.forEach(r=>(r.topics||[]).forEach(t=>tset.add(t)));
+  $('#sd-topic').innerHTML='<option value="">全部主題</option>'+[...tset].map(t=>`<option>${esc(t)}</option>`).join('');
+  $('#sd-sort').value='low'; syncChips(); renderStoreReviews();
+  // 只有星等
+  $('#sd-notext').innerHTML = nt.length? `<details><summary>另有 ${nt.length} 則低分評論只有星等、沒有文字（1★ ${nt.filter(r=>r.rating===1).length}、2★ ${nt.filter(r=>r.rating===2).length}、3★ ${nt.filter(r=>r.rating===3).length}）</summary><p class="count">${nt.sort((a,b)=>sortKey(b.date)-sortKey(a.date)).map(r=>`${r.rating}★（${r.date}）`).join('、')}</p></details>` : '';
+}
+function syncChips(){ document.querySelectorAll('#sd-chips button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.f===SD.filter?'true':'false')); }
+function renderStoreReviews(){
+  const key=SD.store; let list=allReviews().filter(r=>r.store===key);
+  const f=SD.filter;
+  const cnt={all:list.length, r1:list.filter(r=>r.rating===1).length, r2:list.filter(r=>r.rating===2).length, r3:list.filter(r=>r.rating===3).length, pos:list.filter(r=>r.rating>=4 || (r.rating==null && r.sent===1)).length, todo:list.filter(r=>actionable(r)&&getSt(r)!=='done').length, low:list.filter(r=>r.rating!=null&&r.rating<=3).length};
+  document.querySelectorAll('#sd-chips button').forEach(b=>{ const c=cnt[b.dataset.f]; b.querySelector('em').textContent=c; });
+  list=list.filter(r=> f==='all' || (f==='r1'&&r.rating===1) || (f==='r2'&&r.rating===2) || (f==='r3'&&r.rating===3) || (f==='low'&&r.rating!=null&&r.rating<=3) || (f==='pos'&&(r.rating>=4||(r.rating==null&&r.sent===1))) || (f==='todo'&&actionable(r)&&getSt(r)!=='done'));
+  if(SD.topic) list=list.filter(r=>(r.topics||[]).includes(SD.topic));
+  if(SD.sort==='low') list.sort((a,b)=>((a.rating??6)-(b.rating??6)) || (sortKey(b.date)-sortKey(a.date)));
+  else list.sort((a,b)=>sortKey(b.date)-sortKey(a.date));
+  $('#sd-count').textContent=`顯示 ${list.length} 則`;
+  $('#sd-list').innerHTML = list.map(r=>rvCard(r,{showStore:false})).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
+  bindStatus($('#sd-list'), ()=>{ renderStoreReviews(); });
+}
+
+// ---------- 待改善評論 ----------
+function fillTodoFilters(){
+  $('#td-store').innerHTML='<option value="">全部門市</option>'+REGIONS.map(g=>`<optgroup label="${g}">`+STORES.filter(s=>s.region===g).map(s=>`<option value="${esc(s.key)}">${esc(disp(s.key))}</option>`).join('')+'</optgroup>').join('');
+  $('#td-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('');
+}
+function todoList(){
+  const s=$('#td-store').value, star=$('#td-star').value, tm=$('#td-time').value, st=$('#td-status').value, tp=$('#td-topic').value;
+  return allReviews().filter(inTodo)
+    .filter(r=>(!s||r.store===s)&&(!star||(star==='u'? isUrgent(r) : String(r.rating)===star))&&(!tm||isRecent(r.date))&&(!st||getSt(r)===st)&&(!tp||(r.topics||[]).includes(tp)))
+    .sort((a,b)=>(sortKey(b.date)-sortKey(a.date)) || ((a.rating??6)-(b.rating??6)));
+}
+function renderTodo(){
+  const base=allReviews().filter(r=>inTodo(r) && (!$('#td-time').value||isRecent(r.date)) && (!$('#td-store').value||r.store===$('#td-store').value));
+  const c=k=>base.filter(k).length;
+  $('#td-kpis').innerHTML=[
+    ['1★ 評論', c(r=>r.rating===1), 'b1'],['2★ 評論', c(r=>r.rating===2), 'b2'],['3★ 負面', c(r=>r.rating===3), 'b3'],['食安／衛生', c(isUrgent), 'b1'],
+    ['未處理', c(r=>getSt(r)==='todo'), ''],['處理中', c(r=>getSt(r)==='doing'), ''],['已改善', c(r=>getSt(r)==='done'), '']
+  ].map(k=>`<div class="card tight mini"><span class="count">${k[0]}</span><b class="${k[2]?'t-'+k[2]:''}">${k[1]}</b></div>`).join('');
+  const list=todoList();
+  $('#td-count').textContent=`共 ${list.length} 則`+(CL.url? '（處理狀態已同步到雲端試算表）' : '（處理狀態只存在這台電腦的瀏覽器；接上雲端資料庫就能多人同步）');
+  $('#td-list').innerHTML=list.map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
+  bindStatus($('#td-list'), ()=>{ renderTodo(); });
+}
+
+// ---------- 評論資料庫 ----------
+function fillReviewFilters(){
+  const all=allReviews();
+  const plats=[...new Set(all.map(r=>r.plat))];
+  const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
+  $('#rv-plat').innerHTML='<option value="">全部平台</option>'+plats.map(p=>`<option>${esc(p)}</option>`).join('');
+  const cur=$('#rv-store').value;
+  $('#rv-store').innerHTML='<option value="">全部門市</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
+  $('#rv-store').value=cur;
+  $('#rv-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('');
+}
+function filteredReviews(){
+  const q=$('#rv-q').value.trim(), p=$('#rv-plat').value, s=$('#rv-store').value, se=$('#rv-sent').value, t=$('#rv-topic').value, tm=$('#rv-time').value, star=$('#rv-star').value;
+  return allReviews().filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!t||(r.topics||[]).includes(t))&&(!tm||isRecent(r.date))&&(!star||(star==='low'? (r.rating!=null&&r.rating<=2) : String(r.rating)===star))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')).includes(q)))
+    .sort((a,b)=>sortKey(b.date)-sortKey(a.date));
+}
+function renderReviews(){
+  const list=filteredReviews();
+  const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
+  $('#rv-count').textContent=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`;
+  $('#rv-list').innerHTML = list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
+  bindStatus($('#rv-list'));
+}
+function exportReviews(list, name){
+  const head=['平台','門市','日期','星等','情緒','主題','品項','重點摘要','建議','處理狀態','來源'];
+  const lines=[head.join(',')].concat(list.map(r=>[r.plat,disp(r.store),r.date,r.rating??'',SENT[String(r.sent)],(r.topics||[]).join('、'),(r.drinks||[]).join('、'),r.sum,r.suggestion||'',actionable(r)?ST_LABEL[getSt(r)]:'',r.url||''].map(csvCell).join(',')));
+  download(name, lines.join('\n'));
+}
+
+// ---------- 資料來源 ----------
+function renderSources(){
+  const g=REVIEWS.filter(r=>r.plat==='Google 地圖');
+  const rows=[['平台','範圍','筆數','說明'],
+    ['Google 地圖（明細）','花蓮 9 家、台東 5 家門市', nf(DETAIL_STORES.reduce((a,s)=>a+s.n,0))+' 則評分','完整星等分布；每店讀取最新 57–300 則（共 '+nf(DETAIL_STORES.reduce((a,s)=>a+s.collected,0))+' 則）。其中 1–3★ 有文字的 '+g.filter(r=>r.rating<=3&&STORE_META[r.store].detail).length+' 則全部收錄成摘要，另收錄每店 10 則代表性好評'],
+    ['Google 地圖（全台補齊）','其餘 '+(STORES.length-DETAIL_STORES.length)+' 家門市（花蓮 1、台東 17、外縣市 16）', nf(STORES.filter(s=>!s.detail).reduce((a,s)=>a+s.n,0))+' 則評分','2026-12-08 從 Google 地圖搜尋結果整理總評分與評分數；池上、成功、富里另有完整星等分布與最新評論。其餘評論內文由雲端資料庫自動匯入'],
+    ['雲端資料庫', 'Google 試算表＋Apps Script', (CL.url? CLOUD.length+' 則' : '尚未連線'), '店內 QR 意見表、Google 商家評論（官方 API）、管理者貼上的評論；Gemini 每 30 分鐘自動分析'],
+    ['Dcard','站內搜尋「叮哥」', REVIEWS.filter(r=>r.plat==='Dcard').length+' 篇','遊記、校板、手搖板中對叮哥的評價'],
+    ['Instagram','#叮哥茶飲 搜尋結果', REVIEWS.filter(r=>r.plat==='Instagram').length+' 篇','公開貼文說明文字；多為美食帳號'],
+    ['Facebook','貼文搜尋「叮哥茶飲」', SOCIAL_POSTS.length+' 篇','多為店家貼文（活動、徵才、公休），列為社群動態，不計入情緒分析'],
+    ['部落格／媒體','網路搜尋食記', REVIEWS.filter(r=>r.plat==='部落格').length+' 篇','2021–2026 年的食記與推薦文']];
+  $('#source-table').innerHTML='<thead><tr>'+rows[0].map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+r.map((c,i)=>`<td${i===2?' class="num"':''}>${c}</td>`).join('')+'</tr>').join('')+'</tbody>'+
+    '<tbody><tr><td colspan="4"><b class="count">Facebook 店家社群動態</b><ul style="margin:4px 0 0;padding-left:18px">'+SOCIAL_POSTS.map(p=>`<li>${esc(p[1])}（${esc(p[2])}）：${esc(p[3])}</li>`).join('')+'</ul></td></tr></tbody>';
+}
+
+// ---------- 導覽 ----------
+const VIEWS=['overview','stores','todo','reviews','report','import','about'];
+function go(view, keep){
+  let sec=view, tab=view;
+  if(view.startsWith('store-')){ const key=CODE2STORE[view.slice(6)]; if(!key) return go('stores'); renderStoreDetail(key); sec='store'; tab='stores'; }
+  else if(!VIEWS.includes(view)) { view='overview'; sec=tab='overview'; }
+  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews();
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.view===tab?'true':'false'));
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+sec));
+  if(location.hash.slice(1)!==view){ try{ history.replaceState(null,'','#'+view); }catch(e){} }
+  if(!keep) window.scrollTo({top:0});
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.view));
+document.addEventListener('click',e=>{ const a=e.target.closest('a[href^="#"]'); if(a && a.getAttribute('href').length>1){ e.preventDefault(); go(a.getAttribute('href').slice(1)); } });
+window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(h) go(h); });
+
+// ---------- AI 改善報告 ----------
+const ISSUES = [
+ {p:1, t:'食安與異物：發生次數不多，但一次就可能毀掉品牌', topic:'食安衛生',
+  ev:['南埔店兩則評論反映飲料中出現鋼絲球／鋼絲絨，另有顧客喝柳橙綠後拉肚子','屈臣氏店（2026-11）飲料出現棉線；商校店布丁吃到硬塑膠片','卑南店鮮奶發臭、中山慈濟店喝到頭髮、東華店茶湯疑似洗碗精殘留','中興總店櫃檯內有狗、吉安店製茶區旁設兒童遊戲區、新站店櫃檯前蒼蠅多'],
+  act:['全門市停用鋼絲球，改用不掉屑的海綿或刷具（鋼絲異物連續出現在同一家店）','封口前加一道「目視檢查」：配料、杯內有無異物','鮮奶開封時間與冷藏溫度每日記錄；過時即丟','寵物、兒童不得進入作業區；作業區規定戴帽','一旦出現食安客訴：24 小時內公開回覆、退款或重做、內部記錄原因'],
+  kpi:'食安類評論維持 0 件；出現時 24 小時內回覆'},
+ {p:1, t:'服務態度：負評第一大來源，集中在少數門市', topic:'服務態度',
+  ev:['1–2★ 評論中約 45% 提到服務態度（136／302 則）','中美店：總評分 4.75★，近 12 個月卻只有 2.24★，17 則中 11 則是 1–2★，幾乎都在講態度','常見情境：櫃檯沒人招呼、臉色不耐煩、邊結帳邊滑手機或戴耳機、快打烊時拒絕點單','好的案例也很多：吉安店、中山慈濟店的店員常被點名稱讚；卑南店主動退回多收的 40 元、國聯店處理外送遺失，都讓顧客轉為五星'],
+  act:['訂出櫃檯標準：客人到櫃檯 3 秒內招呼；忙碌時說「請稍等，馬上為您點餐」','櫃檯值班時不使用手機、不戴耳機','打烊前 30 分鐘內照常接單，若品項賣完主動告知替代品','中美、東大門、卑南、商校、屈臣氏店列為重點輔導，每月安排一次神秘客','把評論中被稱讚的店員案例做成教材，表揚並分享'],
+  kpi:'各店近 12 個月平均回到 4.4★ 以上；服務類負評每月減半'},
+ {p:2, t:'做錯、漏料與甜度冰塊不符：收了加料的錢卻沒加', topic:'做錯漏料',
+  ev:['9 家門市出現「加料沒加」：珍珠、波霸、椰果、寒天、芋圓、布丁、粉粿，其中多則明確提到已付加料費','點去冰變大冰、微冰剩半杯冰、一分糖變五分糖','顧客多半回家才發現，只能留評論抱怨'],
+  act:['出杯前「對照杯貼二次確認」：甜度、冰塊、加料逐項打勾','加料一律最後放，放完在杯貼上劃記','冰塊改用定量冰杓（去冰／微冰／少冰各有固定量）','加購粗吸管與加料綁定：有加珍珠類就自動附粗吸管'],
+  kpi:'做錯漏料類評論每月 ≤ 1 則'},
+ {p:2, t:'茶湯品質不穩、分店落差：顧客會互相比較', topic:'分店落差',
+  ev:['「淡得像水」「苦澀」「像隔夜茶」在多家門市重複出現','顧客直接比較分店：吉安店柳橙綠被稱讚最好喝；國聯、卑南、花商、東大門店則被說不如其他分店','柳橙綠評價兩極：新鮮現榨被讚，但也有「柳橙過熟」「像白開水」'],
+  act:['煮茶 SOP 標準化：茶葉克數、浸泡時間、茶湯保存上限（建議 4 小時）並貼時間標籤','柳橙進貨驗收與每日試喝，過熟品不使用','總店每月抽檢各店招牌品項（紅烏龍、洛神、柳橙綠）'],
+  kpi:'口味類負評下降；各店近 12 個月評分差距縮小到 0.5★ 以內'},
+ {p:2, t:'營業資訊、缺貨、電話與外送', topic:'營業資訊',
+  ev:['Google 營業時間和實際不符、表定前就拉鐵門','下午兩點紅烏龍只剩兩杯、多種基本茶賣完','電話兩天沒人接、等兩分鐘後被掛電話；電話預訂到店仍要排隊','外送附錯吸管、等一小時後才被取消'],
+  act:['每月由專人檢查並更新各店 Google 商家資訊（含公休、颱風天）','缺貨時在 IG／LINE 即時公告，並調整備茶量','設立「電話預訂取餐區」，預訂的不用再排隊','外送出餐檢查表：吸管粗細、杯數、加料'],
+  kpi:'營業時間相關負評 0 件；電話接通率'},
+ {p:3, t:'付款方式不便：只收現金、不能刷卡', topic:'付款方式',
+  ev:['新站店、國聯店被提醒只收現金或不能刷卡；卑南店找不開千元鈔','多次提到載具要自己說、店員不主動問'],
+  act:['導入行動支付（如 LINE Pay、街口）','結帳時主動詢問「有載具嗎？」'],
+  kpi:'付款相關抱怨 0 件'},
+ {p:3, t:'「好評送贈品」活動：讓分數好看，卻藏住真正的問題', topic:'評論活動',
+  ev:['花商店、中美店、中山慈濟店、中興總店、屈臣氏店的評論提到「好評／打卡送保冷袋、環保袋、杯袋或小禮物」','評論暴增月份的平均星等明顯偏高，讓總評分無法反映現況（例：中美店總分 4.75★、近期 2.24★）','Google 地圖政策不允許以利益交換換取評論，相關評論可能被移除'],
+  act:['停止以贈品換取評論；改為邀請所有顧客「留下真實心得」，不附條件','用本系統的「近 12 個月」與「負評主題」追蹤，而不是只看總分','每則負評都在 48 小時內回覆並說明改善'],
+  kpi:'店家回覆率；近 12 個月評分（不含活動影響）'}
+];
+const STRENGTHS = [
+  ['洛神系列','每天現煮、酸甜不膩，是外地遊客「來花東必喝」的第一名；洛神寒天、洛神梅常被點名'],
+  ['紅烏龍系列','鹿野紅烏龍是叮哥最有辨識度的招牌，奶蓋紅烏龍、仙渣紅烏龍、新品蘋果紅烏龍都有好評'],
+  ['現榨水果茶','柳橙綠、葡萄柚綠整顆現榨被稱讚「沒有科技與狠活」，品質穩定時是強項'],
+  ['初鹿鮮奶','在地鮮奶被視為品質保證，鮮奶茶「奶味濃郁」的好評多'],
+  ['價格親民','台東在地價格比北部便宜、自備杯可折抵，遊客普遍覺得划算'],
+  ['人情味','被稱讚的店員「祝生日快樂」「主動退錢」「熱心處理外送遺失」，最能把顧客變成回頭客']
+];
+function topicCount(topic){ return REVIEWS.filter(r=>(r.topics||[]).includes(topic) && r.sent===-1).length; }
+function renderReport(){
+  $('#issues').innerHTML = ISSUES.map((it,i)=>`<div class="issue">
+    <div class="hd"><span class="prio p${it.p}">${it.p===1?'優先處理':it.p===2?'近期改善':'持續優化'}</span><h3>${i+1}. ${esc(it.t)}</h3><a href="#" class="count" data-topic="${esc(it.topic)}">相關負評 ${topicCount(it.topic)} 則 →</a></div>
+    <div class="cols"><div><b class="count">評論證據</b><ul class="ev">${it.ev.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>
+    <div><b class="count">建議做法</b><ul>${it.act.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div></div>
+    <div class="kpi-line">追蹤指標：${esc(it.kpi)}</div></div>`).join('');
+  $('#issues').querySelectorAll('[data-topic]').forEach(a=>a.onclick=e=>{ e.preventDefault(); $('#rv-topic').value=a.dataset.topic; $('#rv-sent').value='-1'; go('reviews'); renderReviews(); });
+  $('#strengths').innerHTML = STRENGTHS.map(s=>`<div class="strength"><span class="n">${esc(s[0])}</span><span>${esc(s[1])}</span></div>`).join('');
+}
+
+
+// ---------- 匯入與 AI ----------
+const RULES = {
+  '口味茶香':['好喝','難喝','茶味','茶香','味道','口感','淡','苦','澀','水水','像水','隔夜','沒味道','濃'],
+  '甜度冰塊':['甜','糖','冰塊','去冰','少冰','微冰','大冰'],
+  '配料':['珍珠','波霸','寒天','粉粿','芋圓','椰果','布丁','奶蓋','仙草','愛玉','西米露'],
+  '做錯漏料':['做錯','沒加','忘記','漏','給錯','少給','少一杯','不是我點'],
+  '服務態度':['店員','服務','態度','親切','熱情','老闆','闆娘','不耐煩','臭臉','白眼','滑手機','不理'],
+  '等候出餐':['等了','等很久','好久','速度','出餐','排隊','分鐘','很慢','很快','號碼牌'],
+  '價格CP值':['價格','價錢','貴','便宜','CP','cp','划算','漲價','折'],
+  '食安衛生':['頭髮','異物','蟲','蒼蠅','髒','衛生','鋼絲','塑膠','臭掉','發臭','壞掉','拉肚子','過期','洗碗精'],
+  '電話外送':['外送','電話','Uber','uber','熊貓','foodpanda','吸管','預訂'],
+  '營業資訊':['沒開','關門','打烊','營業時間','賣完','沒有了','缺貨'],
+  '付款方式':['現金','刷卡','載具','發票','行動支付','LINE Pay','找錢'],
+  '分店落差':['其他分店','別家叮哥','分店','總店'],
+  '環境動線':['座位','動線','窗口','吵']
+};
+const POS_WORDS=['好喝','推','讚','親切','喜歡','必喝','好好喝','超好喝','熱情','好吃','新鮮','划算','便宜','很快','回購','滿意','感謝','謝謝'];
+const NEG_WORDS=['難喝','差','慢','沒加','錯','淡','苦','澀','不耐煩','臭臉','傻眼','失望','髒','蟲','頭髮','貴','白眼','不推','爛','噁心','沒味道','像水','拉肚子','雷'];
+const URGENT=['頭髮','異物','蟲','鋼絲','塑膠','發臭','臭掉','拉肚子','過期','洗碗精','壞掉'];
+const DRINK_WORDS=['紅烏龍','洛神','柳橙','鮮奶茶','鮮奶','奶茶','奶蓋','綠茶','紅茶','寒天','芋頭','芋泥','梅','檸檬','黑糖','冬瓜','青茶','百香','冰沙','葡萄柚','多多','蘋果','珍奶','西米露','四季春','熟成紅茶','可可'];
+
+function parseInput(text){
+  const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(lines.length && /^平台\s*,/.test(lines[0])) lines.shift();
+  return lines.map(line=>{
+    const cells = splitCSV(line);
+    if(cells.length>=5){ const [plat,store,rating,date,...rest]=cells; return {plat:plat||'其他', store:matchStore(store)||'（未指定）', rating: parseInt(rating)||null, date: date||TODAY, text: rest.join(',')}; }
+    return {plat:'其他', store:'（未指定）', rating:null, date:TODAY, text:line};
+  }).filter(r=>r.text);
+}
+function splitCSV(line){ const out=[]; let cur='', q=false; for(let i=0;i<line.length;i++){ const c=line[i]; if(q){ if(c==='"'&&line[i+1]==='"'){cur+='"';i++;} else if(c==='"') q=false; else cur+=c; } else { if(c==='"') q=true; else if(c===','){out.push(cur);cur='';} else cur+=c; } } out.push(cur); return out.map(s=>s.trim()); }
+
+function ruleAnalyze(r){
+  const t=r.text; const topics=Object.entries(RULES).filter(([k,ws])=>ws.some(w=>t.includes(w))).map(([k])=>k);
+  if(/沒(有)?(加|放)?(到)?(珍珠|波霸|椰果|寒天|布丁|芋圓|粉粿|西米露|奶蓋|鮮奶|糖)/.test(t) && !topics.includes('做錯漏料')) topics.push('做錯漏料');
+  let drinks=DRINK_WORDS.filter(d=>t.includes(d)); drinks=drinks.filter(d=>!drinks.some(o=>o!==d && o.includes(d)));
+  let score=0; POS_WORDS.forEach(w=>{ if(t.includes(w)) score++; }); NEG_WORDS.forEach(w=>{ if(t.includes(w)) score-=1.3; });
+  let sent = r.rating? (r.rating>=4?1: r.rating<=2?-1:0) : (score>0.5?1: score<-0.5?-1:0);
+  const urgent = URGENT.some(w=>t.includes(w));
+  return Object.assign({}, r, {sent, topics, drinks, urgent, sum: t.length>60? t.slice(0,60)+'…' : t, suggestion:'', engine:'規則'});
+}
+function aiPrompt(items){
+  return `你是飲料店「叮哥茶飲」的顧客評論分析助理。請分析下列評論，只輸出 JSON 陣列，不要任何其他文字。
+每則輸出：{"i":編號,"sentiment":"正面|中立|負面","topics":[從清單選],"drinks":[提到的飲品],"summary":"用你自己的話改寫重點，30字內","suggestion":"給店家的一句具體改善建議，30字內；正面評論可寫如何保持","urgent":是否涉及食安或需立即處理(true/false)}
+主題清單：${TOPICS.join('、')}
+評論：
+${items.map((r,i)=>`${i+1}. [${r.plat}｜${r.store}｜${r.rating? r.rating+'星':'無星等'}] ${r.text}`).join('\n')}`;
+}
+function applyAI(items, arr, engine){
+  const map={'正面':1,'中立':0,'負面':-1};
+  return items.map((r,i)=>{ const a=arr.find(x=>+x.i===i+1)||arr[i]||{}; const base=ruleAnalyze(r);
+    return Object.assign(base, {sent: a.sentiment in map? map[a.sentiment] : base.sent, topics: Array.isArray(a.topics)&&a.topics.length? a.topics.filter(t=>TOPICS.includes(t)) : base.topics, drinks: Array.isArray(a.drinks)? a.drinks : base.drinks, sum: a.summary||base.sum, suggestion: a.suggestion||'', urgent: !!a.urgent || base.urgent, engine}); });
+}
+function extractJSON(s){ const m=s.match(/\[[\s\S]*\]/); if(!m) throw new Error('找不到 JSON 陣列'); return JSON.parse(m[0]); }
+async function gemini(prompt, json=true){
+  const key=$('#gm-key').value.trim(), model=($('#gm-model').value.trim()||'gemini-flash-latest').replace(/^models\//,'');
+  if(!key) throw new Error('請先貼上 Gemini API 金鑰');
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig: json? {temperature:0.2,responseMimeType:'application/json'} : {temperature:0.4}})});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
+  return ((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('');
+}
+function msg(el, text, err){ el.style.display='block'; el.classList.toggle('err',!!err); el.textContent=text; }
+function renderImport(){
+  $('#imp-count').textContent = IMPORTED.length? `已匯入 ${IMPORTED.length} 則（正面 ${IMPORTED.filter(r=>r.sent===1).length}、負面 ${IMPORTED.filter(r=>r.sent===-1).length}、需立即處理 ${IMPORTED.filter(r=>r.urgent).length}）` : '尚未匯入評論。';
+  $('#imp-result').innerHTML = IMPORTED.slice().reverse().slice(0,30).map(r=>`<div class="rv" style="padding:10px 0">
+    <div class="top"><span class="plat">${esc(r.plat)}</span><span>${esc(r.store)}</span>${stars(r.rating)}<span class="pill ${r.sent===1?'pos':r.sent===-1?'neg':'neu'}">${SENT[String(r.sent)]}</span><span class="pill">${esc(r.engine)}</span>${r.urgent?'<span class="pill neg">⚠ 需立即處理</span>':''}</div><div></div>
+    <div class="sum">${esc(r.sum)}</div>${r.suggestion?`<div class="ev" style="grid-column:1/-1">💡 ${esc(r.suggestion)}</div>`:''}
+    <div class="tags">${(r.topics||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join('')}${(r.drinks||[]).map(d=>`<span class="pill">🥤 ${esc(d)}</span>`).join('')}</div></div>`).join('');
+}
+function commit(rows){
+  const stamp=Date.now();
+  rows.forEach((r,i)=>{ r.id='i'+stamp+'_'+i; r.src='import'; });
+  IMPORTED=IMPORTED.concat(rows); saveImported(IMPORTED); renderImport(); fillReviewFilters(); renderReviews(); renderTodo();
+  if(typeof cloudPushReviews==='function') cloudPushReviews(rows);
+}
+function initImport(){
+  const modeBoxes=()=>{ const m=document.querySelector('input[name=mode]:checked').value; $('#gemini-box').classList.toggle('hide',m!=='gemini'); $('#manual-box').classList.toggle('hide',m!=='manual'); };
+  document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=modeBoxes);
+  try{ const k=localStorage.getItem('dinggo_gm_key'); if(k){ $('#gm-key').value=k; $('#gm-remember').checked=true; } const m=localStorage.getItem('dinggo_gm_model'); if(m) $('#gm-model').value=m; }catch(e){}
+  $('#imp-sample').onclick=()=>{ $('#imp-text').value='平台,門市,星等,日期,內容\nGoogle 地圖,吉安店,5,2026-12,柳橙綠一樣好喝，店員很親切還幫我推薦甜度\nGoogle 地圖,東大門店,1,2026-12,點了珍珠鮮奶茶回家才發現沒有珍珠，錢還是有收\nDcard,東華店,,2026-12,今天點微糖去冰結果超多冰，喝起來也很淡\nGoogle 地圖,南埔店,2,2026-12,喝到一根頭髮，打電話去也沒人接\nInstagram,台東中興總店,,2026-12,蘋果紅烏龍無糖就很甜，推推'; };
+  $('#imp-clear-text').onclick=()=>{ $('#imp-text').value=''; };
+  $('#imp-file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ $('#imp-text').value=String(rd.result).replace(/^﻿/,''); }; rd.readAsText(f,'utf-8'); };
+  $('#mn-copy').onclick=async()=>{ const items=parseInput($('#imp-text').value); if(!items.length) return msg($('#imp-msg'),'請先貼上評論。',true); const p=aiPrompt(items); try{ await navigator.clipboard.writeText(p); msg($('#imp-msg'),`已複製 ${items.length} 則評論的提示詞。貼到 ChatGPT 或 Claude，再把回覆的 JSON 貼回下方，按「開始分析」。`); }catch(e){ $('#mn-json').value=''; msg($('#imp-msg'),'瀏覽器不允許自動複製，請手動複製以下提示詞：\n\n'+p); } };
+  $('#gm-test').onclick=async()=>{ const key=$('#gm-key').value.trim(); if(!key) return msg($('#imp-msg'),'請先貼上金鑰。',true); msg($('#imp-msg'),'連線中…');
+    try{ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{headers:{'x-goog-api-key':key}}); const j=await r.json(); if(!r.ok) throw new Error((j.error&&j.error.message)||r.status);
+      const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(n=>/flash/.test(n));
+      msg($('#imp-msg'),'✓ 連線成功。可用的 Flash 模型：\n'+names.slice(0,15).join('\n')); }catch(e){ msg($('#imp-msg'),'連線失敗：'+e.message+'\n（若在 Claude 預覽頁面中測試，外部連線可能被擋；請在自己架設的網站上使用。）',true); } };
+  $('#imp-run').onclick=async()=>{
+    const items=parseInput($('#imp-text').value); if(!items.length) return msg($('#imp-msg'),'請先貼上評論。',true);
+    const m=document.querySelector('input[name=mode]:checked').value; const btn=$('#imp-run');
+    try{
+      if(m==='rule'){ commit(items.map(ruleAnalyze)); msg($('#imp-msg'),`✓ 已用關鍵字規則分析 ${items.length} 則。想要更準確的語意判斷與改寫摘要，可改用 Gemini 或 ChatGPT／Claude。`); }
+      else if(m==='manual'){ const arr=extractJSON($('#mn-json').value); commit(applyAI(items, arr, 'ChatGPT／Claude')); msg($('#imp-msg'),`✓ 已匯入 AI 分析結果 ${items.length} 則。`); }
+      else { btn.disabled=true; msg($('#imp-msg'),`Gemini 分析中（${items.length} 則）…`);
+        try{ if($('#gm-remember').checked){ localStorage.setItem('dinggo_gm_key',$('#gm-key').value.trim()); } else { localStorage.removeItem('dinggo_gm_key'); } localStorage.setItem('dinggo_gm_model',$('#gm-model').value.trim()); }catch(e){}
+        const out=[]; for(let i=0;i<items.length;i+=25){ const chunk=items.slice(i,i+25); const txt=await gemini(aiPrompt(chunk)); out.push(...applyAI(chunk, extractJSON(txt), 'Gemini')); }
+        commit(out); msg($('#imp-msg'),`✓ Gemini 已分析 ${items.length} 則。`); }
+    }catch(e){ msg($('#imp-msg'),'分析失敗：'+e.message,true); } finally{ btn.disabled=false; }
+  };
+  $('#imp-export').onclick=()=>{ if(!IMPORTED.length) return msg($('#imp-msg'),'目前沒有匯入資料。',true); exportReviews(IMPORTED,'叮聽AI_匯入評論分析.csv'); };
+  $('#imp-reset').onclick=()=>{ if(!IMPORTED.length) return; IMPORTED=[]; saveImported(IMPORTED); renderImport(); fillReviewFilters(); renderReviews(); renderTodo(); msg($('#imp-msg'),'已清除匯入資料。'); };
+  renderImport();
+}
+function reportPrompt(){
+  const neg=allReviews().filter(r=>r.sent===-1 && isRecent(r.date)).slice(0,120).map(r=>`- [${disp(r.store)}] ${r.sum}（${(r.topics||[]).join('、')}）`).join('\n');
+  const st=STORES.map(s=>s.detail? `${disp(s.key)}：總評分 ${fmt(s.avg)}，近12月 ${fmt(s.r12)}（${s.r12n}則，負評${s.r12neg}）` : `${disp(s.key)}：總評分 ${fmt(s.avg,1)}（${s.n}則，明細待匯入）`).join('\n');
+  return `你是連鎖手搖飲料店的營運顧問。以下是「叮哥茶飲」各門市的 Google 評分，以及近 12 個月的負面評論摘要。請用繁體中文寫一份給老闆的改善建議，格式：
+1. 三句話總結現況
+2. 最需要優先處理的 3 個問題（每個附：證據、具體做法、追蹤指標）
+3. 本月可以立刻做的 5 件事
+語氣務實、具體，不要空話。
+
+【門市評分】
+${st}
+
+【近期負評摘要】
+${neg}`;
+}
+
+
+// ---------- 雲端資料庫（Google 試算表＋Apps Script＋Gemini） ----------
+const CL = (()=>{ let url='', token=''; try{ url=localStorage.getItem('dinggo_cloud_url')||''; token=localStorage.getItem('dinggo_cloud_token')||''; }catch(e){}
+  try{ const q=new URLSearchParams(location.search).get('cloud'); if(q && /^https:\/\/script\.google(usercontent)?\.com\//.test(q)) url=q; }catch(e){}
+  return {url, token, last:null, timer:null, busy:false, err:''}; })();
+const splitList = v => Array.isArray(v)? v : String(v||'').split(/[、,，;；\/]/).map(x=>x.trim()).filter(Boolean);
+function ym(v){ const s=String(v||''); let m; if((m=/^(\d{4})[-\/.](\d{1,2})/.exec(s))) return m[1]+'-'+m[2].padStart(2,'0'); const d=new Date(s); return isNaN(d)? (s||TODAY) : d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function clRow2Review(o){
+  const sent = (o.sentiment===''||o.sentiment==null)? 0 : (typeof o.sentiment==='number'? o.sentiment : (/負/.test(o.sentiment)?-1:/正/.test(o.sentiment)?1:Number(o.sentiment)||0));
+  const r = o.rating===''||o.rating==null? null : Math.max(1,Math.min(5,parseInt(o.rating)||0))||null;
+  return {id:'c'+o.id, plat:o.platform||'雲端匯入', store:matchStore(o.store)||'（未指定）', date:ym(o.date||o.created), rating:r, sent,
+    topics:splitList(o.topics), drinks:splitList(o.drinks), sum:o.summary || (o.text? String(o.text).slice(0,90) : (o.analyzedAt? '（只有星等，沒有文字）' : '（等待 AI 分析，約 30 分鐘內完成）')),
+    suggestion:o.suggestion||'', urgent:o.urgent===true||o.urgent==='是'||o.urgent==='TRUE', url:o.url||'', text:o.text||'', src:'cloud',
+    engine:o.engine||(o.analyzedAt?'AI':'待分析')};
+}
+function clSave(){ try{ localStorage.setItem('dinggo_cloud_url', CL.url); localStorage.setItem('dinggo_cloud_token', CL.token); }catch(e){} }
+function clBadge(){
+  const b=$('#cloud-badge'); if(!b) return;
+  if(!CL.url){ b.innerHTML=''; return; }
+  const t=CL.last? CL.last.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}) : '—';
+  b.innerHTML = CL.err? `<a href="#import" class="cb err">☁ 雲端同步失敗</a>` : `<a href="#import" class="cb">☁ 雲端 ${CLOUD.length} 則・${t} 更新</a>`;
+}
+function clBox(){
+  if(!$('#cl-url')) return;
+  $('#cl-url').value=CL.url; $('#cl-token').value=CL.token;
+  let t;
+  if(!CL.url) t='尚未連線。照「網站架設教學」第 5 節建立 Google 試算表與 Apps Script，把網址貼到上面。';
+  else if(SANDBOX) t='已設定雲端網址。這裡是 Claude 預覽頁，瀏覽器會擋外部連線；放到 GitHub Pages 等自己的網址後就會自動同步。';
+  else if(CL.err) t='同步失敗：'+CL.err;
+  else if(CL.last && CL.token && CL.tokenOk===false){ t=`已同步 ${CLOUD.length} 則，但管理密碼不正確，所以目前是「只讀」：處理狀態不會寫回試算表、也看不到評論原文。`; }
+  else if(CL.last) t=`✓ 已同步 ${CLOUD.length} 則雲端評論（${CL.last.toLocaleString('zh-TW')}）。網頁開著時每 5 分鐘自動更新；${CL.token?'處理狀態與這頁匯入的評論會寫回試算表。':'沒填管理密碼，所以是「只讀」：狀態不會寫回試算表。'}`;
+  else t='連線中…';
+  msg($('#cl-msg'), t, !!CL.err);
+}
+async function cloudSync(){
+  if(!CL.url || CL.busy) { clBox(); return; }
+  if(SANDBOX){ CL.err=''; clBox(); clBadge(); return; }
+  CL.busy=true;
+  try{
+    const u=CL.url+(CL.url.includes('?')?'&':'?')+'action=list'+(CL.token?'&token='+encodeURIComponent(CL.token):'')+'&t='+Date.now();
+    const res=await fetch(u,{redirect:'follow'}); const txt=await res.text(); let j;
+    try{ j=JSON.parse(txt); }catch(e){ throw new Error(/<html/i.test(txt)? '網址打開的是登入或錯誤頁面；請確認部署時「誰可以存取」選了「所有人」，並使用結尾是 /exec 的網址' : '回傳格式不是 JSON'); }
+    if(!j.ok) throw new Error(j.error||'讀取失敗');
+    CLOUD=(j.reviews||[]).map(clRow2Review);
+    Object.entries(j.status||{}).forEach(([id,st])=>{ if(ST_LABEL[st]) setSt(id, st, true); });
+    CL.last=new Date(); CL.err=''; CL.tokenOk=j.tokenOk;
+    fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources();
+  }catch(e){ CL.err=e.message||String(e); }
+  CL.busy=false; clBox(); clBadge();
+}
+async function clPost(body){
+  if(!CL.url || !CL.token || SANDBOX) return null;
+  const res=await fetch(CL.url,{method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({token:CL.token}, body))});
+  const j=JSON.parse(await res.text()); if(!j.ok) throw new Error(j.error||'寫入失敗'); return j;
+}
+function cloudPushStatus(id, status){ if(!CL.url||!CL.token||SANDBOX) return; clPost({action:'status', id, status}).catch(e=>toast('處理狀態沒有寫回雲端：'+e.message)); }
+function cloudPushReviews(rows){
+  if(!CL.url||!CL.token||SANDBOX||!$('#cl-push')||!$('#cl-push').checked) return;
+  const reviews=rows.map(r=>({platform:r.plat, store:r.store, rating:r.rating, date:r.date, text:r.text||r.sum, url:r.url||'', sentiment:r.sent, topics:(r.topics||[]).join('、'), drinks:(r.drinks||[]).join('、'), summary:r.sum, suggestion:r.suggestion||'', urgent:!!r.urgent, engine:r.engine||''}));
+  clPost({action:'add', reviews}).then(j=>{ toast(`已上傳 ${j.added} 則到雲端試算表${j.skipped?'（'+j.skipped+' 則重複略過）':''}`); setTimeout(cloudSync, 1500); }).catch(e=>toast('上傳雲端失敗：'+e.message));
+}
+function initCloud(){
+  if(!$('#cl-connect')) return;
+  $('#cl-connect').onclick=()=>{ const u=$('#cl-url').value.trim(); if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(u)) return msg($('#cl-msg'),'網址格式不對：請貼上部署後拿到、開頭是 https://script.google.com/macros/s/、結尾是 /exec 的網址。',true);
+    CL.url=u; CL.token=$('#cl-token').value.trim(); CL.err=''; clSave(); cloudSync(); startCloudTimer(); };
+  $('#cl-now').onclick=()=>cloudSync();
+  $('#cl-off').onclick=()=>{ CL.url=''; CL.token=''; CL.err=''; CLOUD=[]; clSave(); clearInterval(CL.timer); clBox(); clBadge(); fillReviewFilters(); renderSources(); };
+  clBox(); clBadge();
+  if(CL.url){ cloudSync(); startCloudTimer(); }
+}
+function startCloudTimer(){ clearInterval(CL.timer); if(!SANDBOX) CL.timer=setInterval(()=>{ if(!document.hidden) cloudSync(); }, 5*60*1000); }
+
+// ---------- 啟動 ----------
+fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initCloud();
+['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
+['#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
+$('#st-region').onchange=renderStores;
+document.querySelectorAll('#sd-chips button').forEach(b=>b.onclick=()=>{ SD.filter=b.dataset.f; syncChips(); renderStoreReviews(); });
+$('#sd-topic').onchange=()=>{ SD.topic=$('#sd-topic').value; renderStoreReviews(); };
+$('#sd-sort').onchange=()=>{ SD.sort=$('#sd-sort').value; renderStoreReviews(); };
+$('#rv-export').onclick=()=>exportReviews(filteredReviews(),'叮聽AI_評論資料庫.csv');
+$('#td-export').onclick=()=>exportReviews(todoList(),'叮聽AI_待改善評論.csv');
+if(SANDBOX) $('#btn-print').classList.add('hide');
+if(SANDBOX){ const n=document.createElement('p'); n.className='count'; n.style.marginTop='8px'; n.textContent='提醒：在 Claude 預覽頁裡無法連線 Gemini 等外部網站；請在自己架設的網站（例如 GitHub Pages）使用 Gemini 模式。'; $('#gemini-box').appendChild(n); }
+$('#btn-print').onclick=()=>{ document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('print-me', s.id==='v-report')); window.print(); };
+$('#btn-ai-report').onclick=async()=>{
+  const p=reportPrompt(); const box=$('#ai-report-extra');
+  if(!$('#gm-key').value.trim()){
+    try{ await navigator.clipboard.writeText(p); msg($('#report-msg'),'尚未設定 Gemini 金鑰，已把「產生報告」的提示詞複製到剪貼簿：貼到 ChatGPT 或 Claude 即可取得最新版改善建議。\n（要直接在系統內產生，請到「匯入新評論・AI 分析」選 Gemini 並填入金鑰。）'); }
+    catch(e){ msg($('#report-msg'),'請複製以下提示詞到 ChatGPT 或 Claude：\n\n'+p); }
+    return;
+  }
+  msg($('#report-msg'),'Gemini 正在撰寫報告…');
+  try{ const txt=await gemini(p,false); box.innerHTML=`<div class="card" style="margin-bottom:14px"><h3>Gemini 產生的最新建議</h3><div style="white-space:pre-wrap">${esc(txt)}</div></div>`; msg($('#report-msg'),'✓ 已產生，內容在下方。'); }
+  catch(e){ msg($('#report-msg'),'產生失敗：'+e.message,true); }
+};
+go((location.hash||'').slice(1)||'overview');
+
+</script>
+</body>
+</html>
