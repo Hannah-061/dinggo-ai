@@ -211,6 +211,11 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 .grid-h .count{font-weight:500;margin-left:4px}
 .kw{display:flex;flex-wrap:wrap;gap:6px}
 .alert.info{border-left-color:var(--s1)} .alert.info b{color:inherit}
+.wk-h4{margin:16px 0 8px;font-size:15px}
+.wk-row{display:grid;grid-template-columns:1.2fr 110px 1.3fr;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.wk-row input{width:100%}
+.wk-h{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+@media (max-width:700px){.wk-row{grid-template-columns:1fr}}
 .cb{font-size:12px;text-decoration:none;color:var(--good-ink)} .cb.err{color:var(--crit-ink)}
 </style>
 </head>
@@ -365,6 +370,27 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     </div>
   </div>
   <div class="msg" id="report-msg"></div>
+  <div class="card no-print" id="weekly" style="margin-bottom:16px">
+    <h3 id="wk-title" style="margin-bottom:2px">本週週報</h3>
+    <p class="count" id="wk-since" style="margin-top:0"></p>
+    <details class="wk-check"><summary>① 本週 Google 評論數檢查（選填，用來判斷哪幾間要抓新評論）</summary>
+      <p class="count">每行一間：<code>門市,目前評論數</code>，例如 <code>台東・池上店,1662</code>。和上一份週報比，數字有增加的店才需要抓新評論；也可以請 Claude 代為檢查並匯入。</p>
+      <textarea id="wk-counts" style="min-height:70px" placeholder="台東・池上店,1662&#10;花蓮・吉安店,836"></textarea>
+    </details>
+    <div id="wk-diff" style="margin:6px 0 4px"></div>
+    <h4 class="wk-h4">② 這週新進的評論</h4>
+    <div class="minis" id="wk-kpis" style="grid-template-columns:repeat(4,1fr)"></div>
+    <div class="card" style="padding:0;max-height:440px;overflow:auto" id="wk-new"></div>
+    <h4 class="wk-h4">③ 本週 AI 改善建議</h4>
+    <textarea id="wk-ai" style="min-height:130px" placeholder="按「請 AI 寫本週建議」，或直接輸入"></textarea>
+    <div style="margin-top:6px"><button class="btn" id="wk-ai-btn">請 AI 寫本週建議</button></div>
+    <h4 class="wk-h4">④ 改善項目進度（每週更新：未開始／改善中／已改善）</h4>
+    <div id="wk-prog"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="wk-save">儲存本週週報</button><button class="btn" id="wk-copy">匯出週報文字</button></div>
+    <div class="msg" id="wk-msg"></div>
+    <details style="margin-top:12px"><summary>歷史週報</summary><div id="wk-history" style="margin-top:8px"></div></details>
+  </div>
+  <h3 style="margin-top:4px">整體改善重點（依全部評論分析）</h3>
   <div id="ai-report-extra"></div>
   <div id="issues"></div>
   <div class="card"><h3>✓ 顧客最肯定、應該保持的優勢</h3><div id="strengths"></div></div>
@@ -1798,7 +1824,8 @@ function loadImported(){ try{ return JSON.parse(localStorage.getItem('dinggo_imp
 function saveImported(arr){ try{ localStorage.setItem('dinggo_imported', JSON.stringify(arr)); }catch(e){} }
 let IMPORTED = loadImported();
 let CLOUD = [];
-const allReviews = () => REVIEWS.concat(IMPORTED, CLOUD);
+let CLOUD_KEYS = new Set();   // 已上傳雲端的匯入評論，不重複顯示
+const allReviews = () => REVIEWS.concat(IMPORTED.filter(r=>!CLOUD_KEYS.has(r.store+'|'+r.sum)), CLOUD);
 const isUrgent = r => r.urgent || ((r.topics||[]).includes('食安衛生') && r.sent===-1);
 const actionable = r => (r.sent===-1 && (r.rating===null || r.rating===undefined || r.rating<=3)) || isUrgent(r);
 
@@ -2150,7 +2177,7 @@ function go(view, keep){
   let sec=view, tab=view;
   if(view.startsWith('store-')){ const key=CODE2STORE[view.slice(6)]; if(!key) return go('stores'); renderStoreDetail(key); sec='store'; tab='stores'; }
   else if(!VIEWS.includes(view)) { view='overview'; sec=tab='overview'; }
-  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews();
+  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='report') renderWeekly();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.view===tab?'true':'false'));
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+sec));
   if(location.hash.slice(1)!==view){ try{ history.replaceState(null,'','#'+view); }catch(e){} }
@@ -2344,7 +2371,7 @@ function clRow2Review(o){
   return {id:'c'+o.id, plat:o.platform||'雲端匯入', store:matchStore(o.store)||'（未指定）', date:ym(o.date||o.created), rating:r, sent,
     topics:splitList(o.topics), drinks:splitList(o.drinks), sum:o.summary || (o.text? String(o.text).slice(0,90) : (o.analyzedAt? '（只有星等，沒有文字）' : '（等待 AI 分析，約 30 分鐘內完成）')),
     suggestion:o.suggestion||'', urgent:o.urgent===true||o.urgent==='是'||o.urgent==='TRUE', url:o.url||'', text:o.text||'', src:'cloud',
-    engine:o.engine||(o.analyzedAt?'AI':'待分析')};
+    engine:o.engine||(o.analyzedAt?'AI':'待分析'), created:o.created||''};
 }
 function clSave(){ try{ localStorage.setItem('dinggo_cloud_url', CL.url); localStorage.setItem('dinggo_cloud_token', CL.token); }catch(e){} }
 function clBadge(){
@@ -2374,10 +2401,11 @@ async function cloudSync(){
     const res=await fetch(u,{redirect:'follow'}); const txt=await res.text(); let j;
     try{ j=JSON.parse(txt); }catch(e){ throw new Error(/<html/i.test(txt)? '網址打開的是登入或錯誤頁面；請確認部署時「誰可以存取」選了「所有人」，並使用結尾是 /exec 的網址' : '回傳格式不是 JSON'); }
     if(!j.ok) throw new Error(j.error||'讀取失敗');
-    CLOUD=(j.reviews||[]).map(clRow2Review);
+    CLOUD=(j.reviews||[]).map(clRow2Review); CLOUD_KEYS=new Set(CLOUD.map(r=>r.store+'|'+r.sum));
+    CLOUD_REPORTS=(j.reports||[]); if(!WK.dirty) WK.progress=null;
     Object.entries(j.status||{}).forEach(([id,st])=>{ if(ST_LABEL[st]) setSt(id, st, true); });
     CL.last=new Date(); CL.err=''; CL.tokenOk=j.tokenOk;
-    fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources();
+    fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources(); renderWeekly();
   }catch(e){ CL.err=e.message||String(e); }
   CL.busy=false; clBox(); clBadge();
 }
@@ -2403,8 +2431,116 @@ function initCloud(){
 }
 function startCloudTimer(){ clearInterval(CL.timer); if(!SANDBOX) CL.timer=setInterval(()=>{ if(!document.hidden) cloudSync(); }, 5*60*1000); }
 
+// ---------- 每週改善週報 ----------
+const BASELINE_MS = Date.parse('2026-12-08T00:00:00+08:00');   // 內建資料收集日
+const PROG_LABEL = {todo:'未開始', doing:'改善中', done:'已改善'};
+let CLOUD_REPORTS = [];
+const WK = {counts:null, ai:'', progress:null, dirty:false};
+function loadLocalReports(){ try{ return JSON.parse(localStorage.getItem('dinggo_reports')||'[]'); }catch(e){ return []; } }
+function saveLocalReport(r){ const a=loadLocalReports().filter(x=>x.week!==r.week); a.push(r); try{ localStorage.setItem('dinggo_reports', JSON.stringify(a)); }catch(e){} }
+function allReports(){ const m={}; loadLocalReports().forEach(r=>m[r.week]=r); CLOUD_REPORTS.forEach(r=>{ if(r&&r.week) m[r.week]=r; }); return Object.values(m).sort((a,b)=>b.week.localeCompare(a.week)); }
+function weekInfo(d){
+  const t=new Date(d.getTime()+8*3600e3); const day=(t.getUTCDay()+6)%7;           // 週一=0（台灣時間）
+  const mon=new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()-day));
+  const th=new Date(mon); th.setUTCDate(mon.getUTCDate()+3);
+  const y=th.getUTCFullYear(); const jan4=new Date(Date.UTC(y,0,4)); const w=1+Math.round(((th-jan4)/864e5-3+((jan4.getUTCDay()+6)%7))/7);
+  const sun=new Date(mon); sun.setUTCDate(mon.getUTCDate()+6);
+  const md=x=>(x.getUTCMonth()+1)+'/'+x.getUTCDate();
+  return {id:y+'-W'+String(w).padStart(2,'0'), label:`${y} 年第 ${w} 週（${md(mon)}–${md(sun)}）`, startMs:mon.getTime()-8*3600e3};
+}
+function createdMs(r){
+  if(r.src==='cloud' && r.created){ const s=String(r.created); const t=Date.parse(/T\d\d:\d\d$/.test(s)? s+':00+08:00' : s); return isNaN(t)? 0 : t; }
+  if(r.src==='import'){ const m=/^i(\d{12,})_/.exec(r.id||''); return m? +m[1] : 0; }
+  return 0;
+}
+function wkContext(){
+  const cur=weekInfo(new Date()); const reps=allReports();
+  const prev=reps.find(r=>r.week<cur.id); const saved=reps.find(r=>r.week===cur.id);
+  const since=prev? (prev.savedAtMs||Date.parse(prev.savedAt)||BASELINE_MS) : BASELINE_MS;
+  const list=allReviews().filter(r=>(r.src==='cloud'||r.src==='import') && createdMs(r)>=since).sort((a,b)=>((a.rating??6)-(b.rating??6))||(createdMs(b)-createdMs(a)));
+  const latest=reps[0];
+  const baseCounts = (prev&&prev.counts) || (saved&&saved.baseCounts) || Object.fromEntries(STORES.map(s=>[s.key, s.n]));
+  return {cur, reps, prev, saved, since, list, latest, baseCounts};
+}
+function parseCounts(txt){ const out={}; String(txt||'').split(/\r?\n/).forEach(line=>{ const m=line.split(/[,，\t]/); if(m.length<2) return; const k=matchStore(m[0]); const n=parseInt(String(m[1]).replace(/[^\d]/g,'')); if(STORE_META[k] && n>=0) out[k]=n; }); return out; }
+function renderWeekly(){
+  const box=$('#weekly'); if(!box) return;
+  const c=wkContext(); const list=c.list;
+  if(!WK.progress){ const src=c.saved||c.latest; WK.progress=JSON.parse(JSON.stringify((src&&src.progress)||{})); WK.ai=(c.saved&&c.saved.aiText)||''; if(c.saved&&c.saved.counts) $('#wk-counts').value=Object.entries(c.saved.counts).filter(([k,n])=>n!==c.baseCounts[k]).map(([k,n])=>disp(k)+','+n).join('\n'); }
+  $('#wk-title').textContent = '本週週報：'+c.cur.label + (c.saved? '・已儲存'+((c.saved.savedAtMs||Date.parse(c.saved.savedAt))? ' '+new Date(c.saved.savedAtMs||c.saved.savedAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '') : '・尚未儲存');
+  $('#wk-since').textContent = '統計範圍：'+new Date(c.since).toLocaleString('zh-TW',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+(c.prev? '（上一份週報之後）' : '（內建資料收集日之後）')+' 新進的評論';
+  // Google 評論數檢查
+  const now=parseCounts($('#wk-counts').value); const diffs=Object.entries(now).map(([k,n])=>({k, d:n-(c.baseCounts[k]??n), n})).filter(x=>x.d>0).sort((a,b)=>b.d-a.d);
+  $('#wk-diff').innerHTML = Object.keys(now).length? (diffs.length? `<p class="count">以下 ${diffs.length} 間在 Google 上有新評論（共 ${diffs.reduce((a,x)=>a+x.d,0)} 則），請把這幾間的新評論匯入：</p><div class="kw">${diffs.map(x=>`<a class="pill" href="${mapUrl(x.k)}" target="_blank" rel="noopener">${esc(disp(x.k))} +${x.d} ↗</a>`).join('')}</div>` : '<p class="count">✓ 所有門市的 Google 評論數都沒有增加，這週不用抓新評論。</p>') : '<p class="count">還沒填這週的 Google 評論數；可以請 Claude 檢查，或直接看下面的新評論。</p>';
+  // 新評論
+  const low=list.filter(r=>r.rating!=null&&r.rating<=3 || r.sent===-1);
+  const stores=[...new Set(list.map(r=>r.store))];
+  $('#wk-kpis').innerHTML=[['本週新評論',list.length],['低分／負面',low.length],['涉及門市',stores.length],['已改善項目',Object.values(WK.progress).filter(p=>p.st==='done').length+'／'+ISSUES.length]].map(k=>`<div class="card tight mini"><span class="count">${k[0]}</span><b>${k[1]}</b></div>`).join('');
+  $('#wk-new').innerHTML = list.length? list.slice(0,60).map(r=>rvCard(r)).join('') : '<p style="padding:14px" class="count">這段期間沒有新評論。只要在下方更新改善項目的進度，按「儲存本週週報」即可。</p>';
+  bindStatus($('#wk-new'));
+  $('#wk-ai-btn').disabled=!list.length; $('#wk-ai').value = WK.ai || (list.length? '' : '本週無新評論，持續追蹤下列改善項目。');
+  // 改善項目進度
+  $('#wk-prog').innerHTML = ISSUES.map((it,i)=>{ const p=WK.progress[i]||{st:'todo',note:''}; const nNew=list.filter(r=>(r.topics||[]).includes(it.topic)&&(r.sent===-1||(r.rating!=null&&r.rating<=2))).length;
+    return `<div class="wk-row"><div><b>${i+1}. ${esc(it.t.split('：')[0])}</b>${nNew?` <span class="badge b1">本週 ${nNew} 則相關負評</span>`:''}</div>
+      <select class="st st-${p.st}" data-i="${i}">${Object.entries(PROG_LABEL).map(([k,v])=>`<option value="${k}" ${k===p.st?'selected':''}>${v}</option>`).join('')}</select>
+      <input type="text" data-n="${i}" value="${esc(p.note||'')}" placeholder="備註（例：12/9 已停用鋼絲球）"></div>`; }).join('');
+  $('#wk-prog').querySelectorAll('select').forEach(s=>s.onchange=()=>{ const i=s.dataset.i; WK.dirty=true; WK.progress[i]=Object.assign(WK.progress[i]||{}, {st:s.value}); s.className='st st-'+s.value; renderWeeklyKpiOnly(); });
+  $('#wk-prog').querySelectorAll('input[data-n]').forEach(t=>t.oninput=()=>{ const i=t.dataset.n; WK.dirty=true; WK.progress[i]=Object.assign({st:'todo'}, WK.progress[i]||{}, {note:t.value}); });
+  // 歷史週報
+  const reps=c.reps.filter(r=>r.week!==c.cur.id);
+  $('#wk-history').innerHTML = reps.length? reps.map(r=>`<details class="wk-h"><summary><b>${esc(r.label||r.week)}</b>　新評論 ${r.newCount||0} 則・低分 ${r.lowCount||0} 則・已改善 ${Object.values(r.progress||{}).filter(p=>p.st==='done').length} 項</summary><div style="white-space:pre-wrap;margin:8px 0">${esc(r.aiText||'（無 AI 建議）')}</div><ul>${ISSUES.map((it,i)=>{ const p=(r.progress||{})[i]||{st:'todo'}; return `<li>${esc(it.t.split('：')[0])}：<b>${PROG_LABEL[p.st]}</b>${p.note?'（'+esc(p.note)+'）':''}</li>`; }).join('')}</ul></details>`).join('') : '<p class="count">還沒有儲存過的週報。</p>';
+}
+function renderWeeklyKpiOnly(){ const el=$('#wk-kpis'); if(!el) return; const b=el.querySelectorAll('b'); if(b[3]) b[3].textContent=Object.values(WK.progress).filter(p=>p.st==='done').length+'／'+ISSUES.length; }
+function weeklyRuleText(list){
+  if(!list.length) return '本週無新評論，持續追蹤下列改善項目。';
+  const low=list.filter(r=>r.sent===-1||(r.rating!=null&&r.rating<=2)); const t={}; low.forEach(r=>(r.topics||[]).forEach(x=>t[x]=(t[x]||0)+1));
+  const top=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,3); const st={}; low.forEach(r=>st[r.store]=(st[r.store]||0)+1);
+  return `本週新進 ${list.length} 則評論，其中低分／負面 ${low.length} 則`+(low.length? `，集中在 ${Object.entries(st).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>disp(k)+' '+n+' 則').join('、')}。`:'。')+
+    (top.length? '\n優先改善：\n'+top.map(([k,n],i)=>`${i+1}. ${k}（${n} 則）：${(ACTIONS[k]||['請店長檢視相關評論並回覆'])[0]}`).join('\n') : '')+
+    (list.length-low.length? `\n值得肯定：本週有 ${list.length-low.length} 則好評／中立評論。` : '')+'\n（以關鍵字規則產生；設定 Gemini 金鑰後可改用 AI 撰寫）';
+}
+async function weeklyAI(){
+  const c=wkContext(); const list=c.list; if(!list.length) return;
+  const btn=$('#wk-ai-btn'); btn.disabled=true; msg($('#wk-msg'),'AI 撰寫中…');
+  const progress=ISSUES.map((it,i)=>({title:it.t.split('：')[0], status:PROG_LABEL[(WK.progress[i]||{}).st||'todo']}));
+  const reviews=list.slice(0,80).map(r=>({store:disp(r.store), rating:r.rating, topics:(r.topics||[]).join('、'), summary:r.sum}));
+  try{
+    let text='';
+    if(CL.url && CL.token && !SANDBOX){ const j=await clPost({action:'weeklyAI', week:c.cur.label, reviews, progress}); text=j.text; }
+    else if($('#gm-key') && $('#gm-key').value.trim() && !SANDBOX){ text=await gemini('你是飲料店「叮哥茶飲」的營運顧問。請依下列本週新評論與改善進度，用繁體中文寫 300 字內的本週改善週報，分「本週重點」「本週優先改善（最多 3 點）」「值得肯定」三段，不要捏造。\n新評論：\n'+reviews.map((r,i)=>`${i+1}. [${r.store}｜${r.rating||'無'}星｜${r.topics}] ${r.summary}`).join('\n')+'\n改善進度：\n'+progress.map(p=>`- ${p.title}：${p.status}`).join('\n'), false); }
+    else { text=weeklyRuleText(list); }
+    WK.ai=text; $('#wk-ai').value=text; msg($('#wk-msg'),'✓ 已產生，可以直接修改文字後再儲存。');
+  }catch(e){ WK.ai=weeklyRuleText(list); $('#wk-ai').value=WK.ai; msg($('#wk-msg'),'AI 產生失敗（'+e.message+'），先改用關鍵字規則產生。',true); }
+  btn.disabled=false;
+}
+async function weeklySave(){
+  const c=wkContext(); WK.ai=$('#wk-ai').value;
+  const counts=Object.assign({}, c.baseCounts, parseCounts($('#wk-counts').value));
+  const low=c.list.filter(r=>r.sent===-1||(r.rating!=null&&r.rating<=3));
+  const r={week:c.cur.id, label:c.cur.label, savedAt:new Date().toISOString(), savedAtMs:Date.now(), sinceMs:c.since, newCount:c.list.length, lowCount:low.length,
+    newIds:c.list.map(x=>x.id), progress:WK.progress, aiText:WK.ai, counts, baseCounts:c.baseCounts};
+  saveLocalReport(r);
+  if(CL.url && CL.token && !SANDBOX){ try{ await clPost({action:'saveReport', report:r}); CLOUD_REPORTS=CLOUD_REPORTS.filter(x=>x.week!==r.week).concat([r]); msg($('#wk-msg'),'✓ 已儲存到雲端試算表「週報」工作表。'); }catch(e){ msg($('#wk-msg'),'已存在這台電腦，但上傳雲端失敗：'+e.message,true); } }
+  else msg($('#wk-msg'), SANDBOX? '已存在這個預覽頁；接上雲端（自己的網址）後會存進試算表。' : '已存在這台電腦的瀏覽器；接上雲端資料庫後會同時存進試算表。');
+  renderWeekly();
+}
+function weeklyCopy(){
+  const c=wkContext();
+  const txt=[c.cur.label+' 叮哥茶飲改善週報', '', '本週新評論：'+c.list.length+' 則（低分／負面 '+c.list.filter(r=>r.sent===-1||(r.rating!=null&&r.rating<=3)).length+' 則）', '', $('#wk-ai').value, '', '改善項目進度：']
+    .concat(ISSUES.map((it,i)=>{ const p=WK.progress[i]||{st:'todo'}; return `- ${it.t.split('：')[0]}：${PROG_LABEL[p.st]}${p.note?'（'+p.note+'）':''}`; }))
+    .concat(['', '低分評論：']).concat(c.list.filter(r=>r.rating!=null&&r.rating<=3).map(r=>`- ${disp(r.store)}｜${r.rating}★｜${r.sum}`)).join('\n');
+  download('叮哥改善週報_'+c.cur.id+'.txt', txt, 'text/plain;charset=utf-8');
+}
+function initWeekly(){
+  if(!$('#weekly')) return;
+  $('#wk-ai-btn').onclick=weeklyAI; $('#wk-save').onclick=weeklySave; $('#wk-copy').onclick=weeklyCopy;
+  $('#wk-ai').oninput=()=>{ WK.ai=$('#wk-ai').value; };
+  $('#wk-counts').oninput=()=>renderWeekly();
+  renderWeekly();
+}
+
 // ---------- 啟動 ----------
-fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initCloud();
+fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initWeekly(); initCloud();
 ['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
 ['#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
 $('#st-region').onchange=renderStores;
