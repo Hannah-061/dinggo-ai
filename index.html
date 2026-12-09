@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>叮聽 AI｜叮哥茶飲社群評論分析系統</title>
+<title>叮咚AI｜叮哥茶飲社群評論分析系統</title>
 <meta name="claude:search" content="叮哥茶飲門市管理者用的評論分析系統：整合 Google 地圖、Dcard、Instagram、Facebook 與部落格的公開評論。可看全品牌與每一家門市的評分、星等分布、每月趨勢與抱怨主題，點進門市查看該店所有評論，1–2 星低分評論以紅色標示並可記錄處理狀態，另有 AI 改善報告與新評論匯入分析。類似顧客聲音（VOC）與口碑監測後台。">
 <style>
 
@@ -146,8 +146,28 @@ input[type=text],input[type=password]{border:1px solid var(--line);border-radius
 .strength .n{font-weight:800;color:var(--good-ink);min-width:58px}
 kbd{font-family:ui-monospace,monospace;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:12px}
 code{font-family:ui-monospace,monospace;font-size:13px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+.rp-jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.rp-jump .count{margin:0}
+.btn.sm{padding:4px 10px;font-size:13px}
+.mo-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.mo-head>div:first-child{flex:1;min-width:260px}
+.mo-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mo-tools select{width:auto}
+.mo-bar{display:grid;grid-template-columns:84px 1fr 32px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.mo-bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--crit);min-width:3px}
+.mo-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.mo-prog{margin:0;padding-left:18px;font-size:14px;line-height:1.8}
+.st-txt.st-done{color:var(--good-ink);font-weight:600}.st-txt.st-doing{color:var(--warn-ink);font-weight:600}.st-txt.st-todo{color:var(--ink-2)}
+.mo-low{max-height:480px;overflow:auto}
+.print-only{display:none}
+@media (max-width:760px){ #mo-kpis{grid-template-columns:repeat(2,1fr)!important} }
 @media print{
   header.top,nav,.no-print{display:none!important}
+  .print-only{display:block!important}
+  body:not(.print-month) #monthly{display:none!important}
+  body.print-month #v-report>*:not(#monthly){display:none!important}
+  body.print-month .mo-low{max-height:none;overflow:visible}
+  body.print-month #monthly, body.print-month .mo-low{break-inside:auto}
   body{background:#fff}
   section.view{display:none!important}
   section.view.print-me{display:block!important}
@@ -225,7 +245,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <div class="brand">
       <div class="logo" aria-hidden="true">叮</div>
       <div>
-        <h1>叮聽 AI</h1>
+        <h1>叮咚AI</h1>
         <p>叮哥茶飲社群評論分析系統・管理者後台</p>
       </div>
       <div class="meta">資料收集日：2026-12-08<br>專題組員：林珈儀、簡允蕾<br><span id="cloud-badge"></span></div>
@@ -285,7 +305,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <!-- 門市列表 -->
 <section class="view" id="v-stores">
   <h2>門市</h2>
-  <p class="sub">全台 48 家門市，依花蓮、台東、外縣市分組。點門市卡片或表格列，進入該店頁面查看數據與每一則評論。狀態：近 12 個月平均低於 3.8★ 或比總評分低 0.8★ 以上為「警示」；低於 4.4★ 為「注意」；只有評分、評論明細還沒匯入的門市標為「待匯入」（總評分低於 4.0★ 會標「注意」）。</p>
+  <p class="sub">全台 48 家門市，依花蓮、台東、外縣市分組。點門市卡片或表格列，進入該店頁面查看數據與每一則評論。狀態：近 12 個月平均低於 3.8★ 或比總評分低 0.8★ 以上為「警示」；低於 4.4★ 為「注意」；其餘 34 家（評分＋匯入）依 Google 總評分判斷：低於 3.8★ 為「警示」、低於 4.4★ 為「注意」。</p>
   <div class="filters no-print"><select id="st-region"><option value="">全部地區</option><option>花蓮</option><option>台東</option><option>外縣市</option></select></div>
   <div class="scard-grid" id="store-grid2"></div>
   <h3 style="margin-top:20px">門市健檢表 <span class="count">（點標題排序）</span></h3>
@@ -370,6 +390,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     </div>
   </div>
   <div class="msg" id="report-msg"></div>
+  <div class="no-print rp-jump"><span class="count">跳到：</span><button class="btn sm" data-jump="weekly">本期週報</button><button class="btn sm" data-jump="monthly">月報</button><button class="btn sm" data-jump="issues-h">整體改善重點</button></div>
   <div class="card no-print" id="weekly" style="margin-bottom:16px">
     <h3 id="wk-title" style="margin-bottom:2px">本期週報</h3>
     <p class="count" id="wk-since" style="margin-top:0"></p>
@@ -390,7 +411,28 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <div class="msg" id="wk-msg"></div>
     <details style="margin-top:12px"><summary>歷史週報</summary><div id="wk-history" style="margin-top:8px"></div></details>
   </div>
-  <h3 style="margin-top:4px">整體改善重點（依全部評論分析）</h3>
+  <div class="card" id="monthly" style="margin-bottom:16px">
+    <div class="mo-head">
+      <div><h3 id="mo-title" style="margin-bottom:2px">月報</h3><p class="count" style="margin:0">統計評論日期在這個月的所有收錄評論（Google 地圖、店內 QR 意見表、管理者匯入）。Google 評論每店先收錄評分最低與最新的評論，所以「平均★」代表收錄的評論，不等於 Google 總評分。</p></div>
+      <div class="no-print mo-tools"><select id="mo-month" aria-label="選擇月份"></select><button class="btn" id="mo-ai">請 AI 寫本月總結</button><button class="btn" id="mo-xls">下載 Excel 報表</button><button class="btn primary" id="mo-print">列印／存成 PDF</button></div>
+    </div>
+    <div class="msg" id="mo-msg"></div>
+    <div class="minis" id="mo-kpis" style="grid-template-columns:repeat(5,1fr);margin-top:10px"></div>
+    <h4 class="wk-h4">本月總結</h4>
+    <textarea id="mo-ai-text" class="no-print" style="min-height:150px"></textarea>
+    <div id="mo-ai-print" class="print-only" style="white-space:pre-wrap"></div>
+    <div class="grid g2" style="margin-top:12px;align-items:start">
+      <div><h4 class="wk-h4">各門市本月狀況</h4><div class="tablebox" id="mo-stores"></div></div>
+      <div><h4 class="wk-h4">本月問題主題（低分／負面評論）</h4><div id="mo-topics"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px;align-items:start">
+      <div><h4 class="wk-h4">改善項目進度</h4><ul id="mo-prog" class="mo-prog"></ul></div>
+      <div><h4 class="wk-h4">本月週報</h4><div id="mo-reps"></div></div>
+    </div>
+    <h4 class="wk-h4">本月低分／負面評論</h4>
+    <div class="card mo-low" style="padding:0" id="mo-low"></div>
+  </div>
+  <h3 style="margin-top:4px" id="issues-h">整體改善重點（依全部評論分析）</h3>
   <div id="ai-report-extra"></div>
   <div id="issues"></div>
   <div class="card"><h3>✓ 顧客最肯定、應該保持的優勢</h3><div id="strengths"></div></div>
@@ -428,7 +470,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
       <div id="gemini-box" class="hide">
         <div class="grid g2" style="gap:10px">
           <div><label class="count">Gemini API 金鑰</label><input type="password" id="gm-key" placeholder="貼上你在 Google AI Studio 建立的金鑰"></div>
-          <div><label class="count">模型名稱</label><input type="text" id="gm-model" value="gemini-flash-latest"></div>
+          <div><label class="count">模型名稱</label><input type="text" id="gm-model" value="gemini-flash-lite-latest"></div>
         </div>
         <label class="count" style="display:block;margin-top:8px"><input type="checkbox" id="gm-remember"> 記住金鑰（只存在這台電腦的瀏覽器）</label>
         <button class="btn" id="gm-test" style="margin-top:6px">測試連線並列出可用模型</button>
@@ -1809,7 +1851,7 @@ function mkDetail(k,v){
 }
 function mkLite(k,m){
   const h=m.h||null; const n=h? h.reduce((a,b)=>a+b,0) : m.count; const avg=h? h.reduce((a,b,i)=>a+b*(i+1),0)/n : m.rating;
-  return {key:k, code:m.code, region:m.region, county:m.county, n, avg, r12:null, r12n:0, r12neg:0, negPct:h?(h[0]+h[1])/n:null, collected:0, withText:0, topNeg:'—', status: avg<4.0?'warn':'na', raw:{h, kw:m.kw||[], t:{}, neg:{}, dr:{}, r12:[0,0,0], cd:[0,0,0,0,0]}, detail:false};
+  return {key:k, code:m.code, region:m.region, county:m.county, n, avg, r12:null, r12n:0, r12neg:0, negPct:h?(h[0]+h[1])/n:null, collected:0, withText:0, topNeg:'—', status: avg<3.8?'crit':avg<4.4?'warn':'good', raw:{h, kw:m.kw||[], t:{}, neg:{}, dr:{}, r12:[0,0,0], cd:[0,0,0,0,0]}, detail:false};
 }
 const STORES = Object.entries(GOOGLE_AGG).map(([k,v])=>mkDetail(k,v)).concat(Object.entries(LITE_STORES).map(([k,m])=>mkLite(k,m)));
 const DETAIL_STORES = STORES.filter(s=>s.detail);
@@ -2036,7 +2078,7 @@ function renderStoreDetail(key){
   const one12=low.filter(r=>r.rating===1&&isRecent(r.date)).length + nt.filter(r=>r.rating===1&&isRecent(r.date)).length;
   $('#sd-head').innerHTML = `<a href="#stores" class="count">← 所有門市</a>
     <div class="sd-title"><div><h2 style="margin:6px 0 2px">${esc(disp(key))}</h2><p class="sub" style="margin:0">${esc(m.addr)}・<a href="${mapUrl(key)}" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a></p></div>${statusHtml(s.status)}</div>`+
-    (s.detail? '' : `<div class="alert info" style="margin:10px 0 0"><b>這家門市目前收錄：</b>Google 總評分與評分數（2026-12-08）${v.h?'、完整星等分布':''}${mine.length?'、'+mine.length+' 則評論':''}。完整評論內文請接上「匯入・AI 分析」頁的<b>雲端資料庫</b>自動匯入，或把評論貼進去分析，就會出現在這一頁；也可以先<a href="${mapUrl(key)}" target="_blank" rel="noopener">到 Google 地圖看原文 ↗</a>。</div>`);
+    (s.detail? '' : mine.length? `<div class="alert info" style="margin:10px 0 0"><b>這家門市目前收錄：</b>Google 總評分與評分數（2026-12-08）${v.h?'、完整星等分布':''}，以及雲端資料庫匯入的 ${mine.length} 則評論（先收錄 Google 上評分最低與最新的評論，之後每週的新評論會自動加入）。燈號依 Google 總評分判斷；想看全部評論可<a href="${mapUrl(key)}" target="_blank" rel="noopener">到 Google 地圖看原文 ↗</a>。</div>` : `<div class="alert info" style="margin:10px 0 0"><b>這家門市目前收錄：</b>Google 總評分與評分數（2026-12-08）${v.h?'、完整星等分布':''}。Google 搜尋沒有提供這家店的評論列表，評論內文會在有新評論時由雲端資料庫自動匯入；也可以先<a href="${mapUrl(key)}" target="_blank" rel="noopener">到 Google 地圖看原文 ↗</a>。</div>`);
   if(s.detail){
     $('#sd-kpis').innerHTML = [
       ['Google 總評分', fmt(s.avg)+'★', `${nf(s.n)} 則評分`],
@@ -2161,7 +2203,7 @@ function renderSources(){
   const g=REVIEWS.filter(r=>r.plat==='Google 地圖');
   const rows=[['平台','範圍','筆數','說明'],
     ['Google 地圖（明細）','花蓮 9 家、台東 5 家門市', nf(DETAIL_STORES.reduce((a,s)=>a+s.n,0))+' 則評分','完整星等分布；每店讀取最新 57–300 則（共 '+nf(DETAIL_STORES.reduce((a,s)=>a+s.collected,0))+' 則）。其中 1–3★ 有文字的 '+g.filter(r=>r.rating<=3&&STORE_META[r.store].detail).length+' 則全部收錄成摘要，另收錄每店 10 則代表性好評'],
-    ['Google 地圖（全台補齊）','其餘 '+(STORES.length-DETAIL_STORES.length)+' 家門市（花蓮 1、台東 17、外縣市 16）', nf(STORES.filter(s=>!s.detail).reduce((a,s)=>a+s.n,0))+' 則評分','2026-12-08 從 Google 地圖搜尋結果整理總評分與評分數；池上、成功、富里另有完整星等分布與最新評論。其餘評論內文由雲端資料庫自動匯入'],
+    ['Google 地圖（全台補齊）','其餘 '+(STORES.length-DETAIL_STORES.length)+' 家門市（花蓮 1、台東 17、外縣市 16）', nf(STORES.filter(s=>!s.detail).reduce((a,s)=>a+s.n,0))+' 則評分','2026-12-08 從 Google 地圖搜尋結果整理總評分與評分數；池上、成功、富里另有完整星等分布。2026-12-09 由雲端資料庫匯入 33 家的評論（每店約 6–12 則：評分最低與最新的評論），之後每週新評論自動加入'],
     ['雲端資料庫', 'Google 試算表＋Apps Script', (CL.url? CLOUD.length+' 則' : '尚未連線'), '店內 QR 意見表、Google 商家評論（官方 API）、管理者貼上的評論；Gemini 每 30 分鐘自動分析'],
     ['Dcard','站內搜尋「叮哥」', REVIEWS.filter(r=>r.plat==='Dcard').length+' 篇','遊記、校板、手搖板中對叮哥的評價'],
     ['Instagram','#叮哥茶飲 搜尋結果', REVIEWS.filter(r=>r.plat==='Instagram').length+' 篇','公開貼文說明文字；多為美食帳號'],
@@ -2177,7 +2219,7 @@ function go(view, keep){
   let sec=view, tab=view;
   if(view.startsWith('store-')){ const key=CODE2STORE[view.slice(6)]; if(!key) return go('stores'); renderStoreDetail(key); sec='store'; tab='stores'; }
   else if(!VIEWS.includes(view)) { view='overview'; sec=tab='overview'; }
-  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='report') renderWeekly();
+  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='report'){ renderWeekly(); renderMonthly(); }
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.view===tab?'true':'false'));
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+sec));
   if(location.hash.slice(1)!==view){ try{ history.replaceState(null,'','#'+view); }catch(e){} }
@@ -2293,7 +2335,7 @@ function applyAI(items, arr, engine){
 }
 function extractJSON(s){ const m=s.match(/\[[\s\S]*\]/); if(!m) throw new Error('找不到 JSON 陣列'); return JSON.parse(m[0]); }
 async function gemini(prompt, json=true){
-  const key=$('#gm-key').value.trim(), model=($('#gm-model').value.trim()||'gemini-flash-latest').replace(/^models\//,'');
+  const key=$('#gm-key').value.trim(), model=($('#gm-model').value.trim()||'gemini-flash-lite-latest').replace(/^models\//,'');
   if(!key) throw new Error('請先貼上 Gemini API 金鑰');
   const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig: json? {temperature:0.2,responseMimeType:'application/json'} : {temperature:0.4}})});
   const j=await res.json().catch(()=>({}));
@@ -2338,13 +2380,13 @@ function initImport(){
         commit(out); msg($('#imp-msg'),`✓ Gemini 已分析 ${items.length} 則。`); }
     }catch(e){ msg($('#imp-msg'),'分析失敗：'+e.message,true); } finally{ btn.disabled=false; }
   };
-  $('#imp-export').onclick=()=>{ if(!IMPORTED.length) return msg($('#imp-msg'),'目前沒有匯入資料。',true); exportReviews(IMPORTED,'叮聽AI_匯入評論分析.csv'); };
+  $('#imp-export').onclick=()=>{ if(!IMPORTED.length) return msg($('#imp-msg'),'目前沒有匯入資料。',true); exportReviews(IMPORTED,'叮咚AI_匯入評論分析.csv'); };
   $('#imp-reset').onclick=()=>{ if(!IMPORTED.length) return; IMPORTED=[]; saveImported(IMPORTED); renderImport(); fillReviewFilters(); renderReviews(); renderTodo(); msg($('#imp-msg'),'已清除匯入資料。'); };
   renderImport();
 }
 function reportPrompt(){
   const neg=allReviews().filter(r=>r.sent===-1 && isRecent(r.date)).slice(0,120).map(r=>`- [${disp(r.store)}] ${r.sum}（${(r.topics||[]).join('、')}）`).join('\n');
-  const st=STORES.map(s=>s.detail? `${disp(s.key)}：總評分 ${fmt(s.avg)}，近12月 ${fmt(s.r12)}（${s.r12n}則，負評${s.r12neg}）` : `${disp(s.key)}：總評分 ${fmt(s.avg,1)}（${s.n}則，明細待匯入）`).join('\n');
+  const st=STORES.map(s=>s.detail? `${disp(s.key)}：總評分 ${fmt(s.avg)}，近12月 ${fmt(s.r12)}（${s.r12n}則，負評${s.r12neg}）` : `${disp(s.key)}：總評分 ${fmt(s.avg,1)}（${s.n}則，評論由雲端匯入）`).join('\n');
   return `你是連鎖手搖飲料店的營運顧問。以下是「叮哥茶飲」各門市的 Google 評分，以及近 12 個月的負面評論摘要。請用繁體中文寫一份給老闆的改善建議，格式：
 1. 三句話總結現況
 2. 最需要優先處理的 3 個問題（每個附：證據、具體做法、追蹤指標）
@@ -2405,7 +2447,7 @@ async function cloudSync(){
     CLOUD_REPORTS=(j.reports||[]); if(!WK.dirty) WK.progress=null;
     Object.entries(j.status||{}).forEach(([id,st])=>{ if(ST_LABEL[st]) setSt(id, st, true); });
     CL.last=new Date(); CL.err=''; CL.tokenOk=j.tokenOk;
-    fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources(); renderWeekly();
+    fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources(); renderWeekly(); renderMonthly();
   }catch(e){ CL.err=e.message||String(e); }
   CL.busy=false; clBox(); clBadge();
 }
@@ -2531,7 +2573,7 @@ async function weeklySave(updateLast){
   if(CL.url && CL.token && !SANDBOX){ try{ await clPost({action:'saveReport', report:r}); CLOUD_REPORTS=CLOUD_REPORTS.filter(x=>x.week!==r.week).concat([r]); msg($('#wk-msg'),'✓ 「'+r.label+'」已儲存到雲端試算表「週報」工作表。'+(updateLast?'':'之後的新評論會算到下一期。')); }catch(e){ msg($('#wk-msg'),'已存在這台電腦，但上傳雲端失敗：'+e.message,true); } }
   else msg($('#wk-msg'), '「'+r.label+'」'+(SANDBOX? '已存在這個預覽頁；接上雲端（自己的網址）後會存進試算表。' : '已存在這台電腦的瀏覽器；接上雲端資料庫後會同時存進試算表。'));
   if(!updateLast){ WK.ai=''; $('#wk-counts').value=''; }
-  renderWeekly();
+  renderWeekly(); if(typeof renderMonthly==='function') renderMonthly();
 }
 function weeklyCopy(){
   const c=wkContext();
@@ -2548,16 +2590,119 @@ function initWeekly(){
   renderWeekly();
 }
 
+// ---------- 每月報表 ----------
+const MO = {month:'', ai:'', aiFor:''};
+function nowYm(){ const t=new Date(Date.now()+8*3600e3); return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0'); }
+function moLabel(m){ const [y,mm]=m.split('-'); return y+' 年 '+parseInt(mm)+' 月'; }
+function moMonths(){ const s=new Set([nowYm()]); allReviews().forEach(r=>{ if(/^\d{4}-\d{2}$/.test(r.date||'') && r.date>='2026-01' && r.date<=nowYm()) s.add(r.date); }); return [...s].sort().reverse(); }
+const moLow = r => r.sent===-1 || (r.rating!=null && r.rating<=3);
+const moSrc = r => /意見表/.test(r.plat||'')? '店內 QR 意見表' : /Google/.test(r.plat||'')? 'Google 地圖' : (r.plat||'其他');
+function moProgress(){
+  if(WK.progress && Object.keys(WK.progress).length) return WK.progress;
+  const latest=allReports()[0]; return (latest&&latest.progress)||{};
+}
+function moData(m){
+  const list=allReviews().filter(r=>r.date===m);
+  const low=list.filter(moLow), good=list.filter(r=>r.rating!=null&&r.rating>=4);
+  const rated=list.filter(r=>r.rating!=null);
+  const byStore={};
+  list.forEach(r=>{ const s=byStore[r.store]=byStore[r.store]||{n:0,low:0,sum:0,rn:0,t:{},pend:0}; s.n++; if(r.rating!=null){ s.sum+=r.rating; s.rn++; } if(moLow(r)){ s.low++; (r.topics||[]).forEach(t=>s.t[t]=(s.t[t]||0)+1); if(actionable(r)&&getSt(r)!=='done') s.pend++; } });
+  const stores=Object.entries(byStore).map(([k,s])=>({k, n:s.n, low:s.low, avg:s.rn? s.sum/s.rn : null, top:(Object.entries(s.t).sort((a,b)=>b[1]-a[1])[0]||['—'])[0], pend:s.pend}))
+    .sort((a,b)=>b.low-a.low || b.n-a.n);
+  const topics={}; low.forEach(r=>(r.topics||[]).forEach(t=>topics[t]=(topics[t]||0)+1));
+  const src={}; list.forEach(r=>{ const k=moSrc(r); src[k]=(src[k]||0)+1; });
+  const prog=moProgress(); const pc={todo:0,doing:0,done:0}; ISSUES.forEach((it,i)=>pc[(prog[i]||{}).st||'todo']++);
+  const [y,mm]=m.split('-').map(Number); const a=Date.UTC(y,mm-1,1)-8*3600e3, b=Date.UTC(y,mm,1)-8*3600e3;
+  const reps=allReports().filter(r=>{ const t=repMs(r); return t>=a && t<b; });
+  return {m, list, low, good, avg: rated.length? rated.reduce((s,r)=>s+r.rating,0)/rated.length : null, stores, topics:Object.entries(topics).sort((a,b)=>b[1]-a[1]), src:Object.entries(src).sort((a,b)=>b[1]-a[1]), prog, pc, reps};
+}
+function moRuleText(d){
+  if(!d.list.length) return moLabel(d.m)+'目前沒有收錄到評論。本月持續追蹤改善項目的進度。';
+  const worst=d.stores.filter(s=>s.low).slice(0,3);
+  return `${moLabel(d.m)}共收錄 ${d.list.length} 則評論，低分／負面 ${d.low.length} 則、好評 ${d.good.length} 則，涉及 ${d.stores.length} 家門市。`+
+    (worst.length? `\n低分最多的門市：${worst.map(s=>disp(s.k)+' '+s.low+' 則').join('、')}。` : '')+
+    (d.topics.length? `\n主要問題：${d.topics.slice(0,3).map(([t,n])=>t+'（'+n+' 則）').join('、')}。\n\n下個月優先改善：\n`+d.topics.slice(0,3).map(([t],i)=>`${i+1}. ${t}：${(ACTIONS[t]||['請店長檢視相關評論並回覆'])[0]}`).join('\n') : '')+
+    `\n\n改善進度：已改善 ${d.pc.done} 項、改善中 ${d.pc.doing} 項、未開始 ${d.pc.todo} 項（共 ${ISSUES.length} 項）。`+
+    (d.reps.length? `\n本月已儲存 ${d.reps.length} 份週報。` : '')+'\n（以關鍵字規則產生；按「請 AI 寫本月總結」可改用 Gemini 撰寫）';
+}
+function renderMonthly(){
+  const box=$('#monthly'); if(!box) return;
+  const months=moMonths(); if(!MO.month || !months.includes(MO.month)) MO.month=months[0];
+  const sel=$('#mo-month'); sel.innerHTML=months.map(m=>`<option value="${m}" ${m===MO.month?'selected':''}>${moLabel(m)}</option>`).join('');
+  const d=moData(MO.month);
+  $('#mo-title').textContent='月報：'+moLabel(d.m);
+  $('#mo-kpis').innerHTML=[['本月評論',d.list.length],['低分／負面',d.low.length],['好評 4–5★',d.good.length],['涉及門市',d.stores.length],['已改善項目',`${d.pc.done}／${ISSUES.length}`]]
+    .map(k=>`<div class="card tight mini"><span class="count">${k[0]}</span><b>${k[1]}</b></div>`).join('');
+  if(MO.aiFor!==d.m){ MO.ai=moRuleText(d); MO.aiFor=d.m; }
+  $('#mo-ai-text').value=MO.ai; $('#mo-ai-print').textContent=MO.ai;
+  const maxT=Math.max(1,...d.topics.map(x=>x[1]));
+  $('#mo-stores').innerHTML = d.stores.length? `<table><thead><tr><th>門市</th><th class="num">評論</th><th class="num">低分</th><th class="num">平均★</th><th>主要問題</th><th class="num">未處理</th></tr></thead><tbody>`+
+    d.stores.map(s=>`<tr><td>${esc(disp(s.k))}</td><td class="num">${s.n}</td><td class="num" style="color:${s.low?'var(--crit-ink)':'inherit'}">${s.low}</td><td class="num">${fmt(s.avg,1)}</td><td>${esc(s.low? s.top : '—')}</td><td class="num">${s.pend}</td></tr>`).join('')+'</tbody></table>' : '<p class="count" style="padding:12px">本月沒有評論。</p>';
+  $('#mo-topics').innerHTML = (d.topics.length? d.topics.slice(0,8).map(([t,n])=>`<div class="mo-bar"><span>${esc(t)}</span><i style="width:${Math.round(100*n/maxT)}%"></i><b>${n}</b></div>`).join('') : '<p class="count">本月沒有低分評論。</p>')+
+    `<h4 class="wk-h4">評論來源</h4>`+(d.src.length? d.src.map(([k,n])=>`<span class="pill">${esc(k)} ${n} 則</span>`).join('') : '<p class="count">—</p>');
+  $('#mo-prog').innerHTML = ISSUES.map((it,i)=>{ const p=d.prog[i]||{st:'todo'}; return `<li><b>${esc(it.t.split('：')[0])}</b>：<span class="st-txt st-${p.st}">${PROG_LABEL[p.st]}</span>${p.note?'（'+esc(p.note)+'）':''}</li>`; }).join('');
+  $('#mo-reps').innerHTML = d.reps.length? d.reps.map(r=>`<details class="wk-h"><summary><b>${esc(r.label||r.week)}</b>　新評論 ${r.newCount||0} 則・低分 ${r.lowCount||0} 則</summary><div style="white-space:pre-wrap;margin:8px 0">${esc(r.aiText||'（無 AI 建議）')}</div></details>`).join('') : '<p class="count">本月還沒有儲存的週報；在上方「本期週報」按「儲存並結算本期」後會出現在這裡。</p>';
+  const lows=d.low.slice().sort((a,b)=>(a.rating??6)-(b.rating??6));
+  $('#mo-low').innerHTML = lows.length? lows.slice(0,50).map(r=>rvCard(r)).join('') : '<p style="padding:14px" class="count">本月沒有低分／負面評論。</p>';
+  bindStatus($('#mo-low'));
+}
+async function monthlyAI(){
+  const d=moData(MO.month); if(!d.list.length) return;
+  const btn=$('#mo-ai'); btn.disabled=true; msg($('#mo-msg'),'AI 撰寫中…');
+  const reviews=d.low.concat(d.good).slice(0,80).map(r=>({store:disp(r.store), rating:r.rating, topics:(r.topics||[]).join('、'), summary:r.sum}));
+  const progress=ISSUES.map((it,i)=>({title:it.t.split('：')[0], status:PROG_LABEL[(d.prog[i]||{}).st||'todo']}));
+  const stats=`本月評論 ${d.list.length} 則，低分／負面 ${d.low.length} 則，好評 ${d.good.length} 則；各門市低分：`+d.stores.filter(s=>s.low).slice(0,8).map(s=>disp(s.k)+' '+s.low).join('、');
+  const prompt='你是飲料店「叮哥茶飲」的營運顧問。請依下列 '+moLabel(d.m)+' 的評論統計、評論摘要與改善進度，用繁體中文寫 400 字內的月報，分「本月重點」「各門市狀況」「下個月優先改善（最多 3 點，每點一句具體做法）」「值得肯定」四段，不要捏造，不要出現顧客姓名。\n統計：'+stats+'\n評論：\n'+reviews.map((r,i)=>`${i+1}. [${r.store}｜${r.rating||'無'}星｜${r.topics}] ${r.summary}`).join('\n')+'\n改善進度：\n'+progress.map(p=>`- ${p.title}：${p.status}`).join('\n');
+  try{
+    let text='';
+    if(CL.url && CL.token && !SANDBOX){ const j=await clPost({action:'weeklyAI', kind:'month', week:moLabel(d.m), stats, reviews, progress}); text=j.text; }
+    else if($('#gm-key') && $('#gm-key').value.trim() && !SANDBOX){ text=await gemini(prompt, false); }
+    else { text=moRuleText(d); msg($('#mo-msg'),'還沒接上雲端資料庫或設定 Gemini 金鑰，先用關鍵字規則產生。'); }
+    MO.ai=text; MO.aiFor=d.m; $('#mo-ai-text').value=text; $('#mo-ai-print').textContent=text;
+    if(CL.url || ($('#gm-key')&&$('#gm-key').value.trim())) msg($('#mo-msg'),'✓ 已產生，可以直接修改文字，再下載或列印。');
+  }catch(e){ msg($('#mo-msg'),'AI 產生失敗（'+e.message+'），保留關鍵字規則產生的總結。',true); }
+  btn.disabled=false;
+}
+function monthlyExport(){
+  const d=moData(MO.month); const L=[]; const row=a=>L.push(a.map(csvCell).join(','));
+  row(['叮咚AI｜叮哥茶飲 月報', moLabel(d.m)]); row(['匯出時間', stamp(Date.now())]); row([]);
+  row(['指標','數值']); [['本月評論',d.list.length],['低分／負面',d.low.length],['好評 4–5★',d.good.length],['收錄評論平均星等',fmt(d.avg,2)],['涉及門市',d.stores.length],['已改善項目',d.pc.done+'／'+ISSUES.length],['改善中項目',d.pc.doing]].forEach(row); row([]);
+  row(['本月總結']); row([$('#mo-ai-text').value]); row([]);
+  row(['各門市本月狀況']); row(['門市','評論數','低分／負面','平均星等','主要問題','未處理']); d.stores.forEach(s=>row([disp(s.k), s.n, s.low, fmt(s.avg,1), s.low?s.top:'', s.pend])); row([]);
+  row(['問題主題','則數']); d.topics.forEach(row); row([]);
+  row(['評論來源','則數']); d.src.forEach(row); row([]);
+  row(['改善項目','進度','備註']); ISSUES.forEach((it,i)=>{ const p=d.prog[i]||{st:'todo'}; row([it.t.split('：')[0], PROG_LABEL[p.st], p.note||'']); }); row([]);
+  if(d.reps.length){ row(['本月週報','新評論','低分','AI 建議']); d.reps.forEach(r=>row([r.label||r.week, r.newCount||0, r.lowCount||0, r.aiText||''])); row([]); }
+  row(['本月低分／負面評論']); row(['日期','門市','來源','星等','重點摘要','改善建議','處理狀態','連結']);
+  d.low.forEach(r=>row([r.date, disp(r.store), moSrc(r), r.rating??'', r.sum, r.suggestion||'', actionable(r)?ST_LABEL[getSt(r)]:'', r.url||'']));
+  download('叮咚AI_月報_'+d.m+'.csv', L.join('\n'));
+}
+function monthlyPrint(){
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('print-me', s.id==='v-report'));
+  document.body.classList.add('print-month');
+  const off=()=>{ document.body.classList.remove('print-month'); window.removeEventListener('afterprint', off); };
+  window.addEventListener('afterprint', off); window.print(); setTimeout(off, 1500);
+}
+function initMonthly(){
+  if(!$('#monthly')) return;
+  $('#mo-month').onchange=()=>{ MO.month=$('#mo-month').value; renderMonthly(); };
+  $('#mo-ai').onclick=monthlyAI; $('#mo-xls').onclick=monthlyExport; $('#mo-print').onclick=monthlyPrint;
+  if(SANDBOX) $('#mo-print').classList.add('hide');
+  $('#mo-ai-text').oninput=()=>{ MO.ai=$('#mo-ai-text').value; $('#mo-ai-print').textContent=MO.ai; };
+  document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const el=document.getElementById(b.dataset.jump); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
+  renderMonthly();
+}
+
 // ---------- 啟動 ----------
-fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initWeekly(); initCloud();
+fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initWeekly(); initMonthly(); initCloud();
 ['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
 ['#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
 $('#st-region').onchange=renderStores;
 document.querySelectorAll('#sd-chips button').forEach(b=>b.onclick=()=>{ SD.filter=b.dataset.f; syncChips(); renderStoreReviews(); });
 $('#sd-topic').onchange=()=>{ SD.topic=$('#sd-topic').value; renderStoreReviews(); };
 $('#sd-sort').onchange=()=>{ SD.sort=$('#sd-sort').value; renderStoreReviews(); };
-$('#rv-export').onclick=()=>exportReviews(filteredReviews(),'叮聽AI_評論資料庫.csv');
-$('#td-export').onclick=()=>exportReviews(todoList(),'叮聽AI_待改善評論.csv');
+$('#rv-export').onclick=()=>exportReviews(filteredReviews(),'叮咚AI_評論資料庫.csv');
+$('#td-export').onclick=()=>exportReviews(todoList(),'叮咚AI_待改善評論.csv');
 if(SANDBOX) $('#btn-print').classList.add('hide');
 if(SANDBOX){ const n=document.createElement('p'); n.className='count'; n.style.marginTop='8px'; n.textContent='提醒：在 Claude 預覽頁裡無法連線 Gemini 等外部網站；請在自己架設的網站（例如 GitHub Pages）使用 Gemini 模式。'; $('#gemini-box').appendChild(n); }
 $('#btn-print').onclick=()=>{ document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('print-me', s.id==='v-report')); window.print(); };
