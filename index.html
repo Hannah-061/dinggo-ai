@@ -446,8 +446,8 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <h3>☁ 雲端資料庫：新評論自動匯入</h3>
     <p class="count">接上 Google 試算表後，<b>店內 QR 意見表</b>、<b>Google 商家評論（官方 API，需老闆授權）</b>、<b>這一頁貼上的評論</b>都會進到同一張試算表；Apps Script 每 30 分鐘用 Gemini 自動分析（情緒、主題、摘要、建議），這個網站開著時每 5 分鐘自動更新。處理狀態也會寫回試算表，多位管理者看到的是同一份。</p>
     <div class="grid g2" style="gap:10px">
-      <div><label class="count">Apps Script 網頁應用程式網址</label><input type="url" id="cl-url" placeholder="https://script.google.com/macros/s/……/exec"></div>
-      <div><label class="count">管理密碼（執行 setup 時產生；留空＝只讀）</label><input type="password" id="cl-token" placeholder="WRITE_TOKEN"></div>
+      <div><label class="count">Apps Script 網頁應用程式網址</label><input type="url" id="cl-url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/……/exec"></div>
+      <div><label class="count">管理密碼（執行 setup 時產生；留空＝只讀）</label><input type="password" id="cl-token" autocomplete="new-password" placeholder="WRITE_TOKEN"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="cl-connect">連線並同步</button><button class="btn" id="cl-now">立即同步</button><button class="btn" id="cl-off">中斷連線</button><label class="count"><input type="checkbox" id="cl-push" checked> 這頁匯入的評論也上傳到雲端</label></div>
     <div class="msg" id="cl-msg"></div>
@@ -2402,8 +2402,11 @@ ${neg}`;
 
 
 // ---------- 雲端資料庫（Google 試算表＋Apps Script＋Gemini） ----------
+// 預設的雲端網址（Apps Script 部署網址，不是密碼）。換成店家自己的部署時，改這一行或在網站上貼新網址即可。
+const CLOUD_DEFAULT='https://script.google.com/macros/s/AKfycbwC6fc0SA7vXjmwnH13j9GQhMrNpliBdPjTQ12aa9uq2eAy0rd3pWQ4PEY__ZhoGb4e/exec';
+const CL_EXEC_RE=/https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)\/s\/[\w-]+\/exec/;
 const CL = (()=>{ let url='', token=''; try{ url=localStorage.getItem('dinggo_cloud_url')||''; token=localStorage.getItem('dinggo_cloud_token')||''; }catch(e){}
-  try{ const q=new URLSearchParams(location.search).get('cloud'); if(q && /^https:\/\/script\.google(usercontent)?\.com\//.test(q)) url=q; }catch(e){}
+  try{ const q=new URLSearchParams(location.search).get('cloud'); const m=q && String(q).replace(/\s+/g,'').match(CL_EXEC_RE); if(m) url=m[0]; }catch(e){}
   return {url, token, last:null, timer:null, busy:false, err:''}; })();
 const splitList = v => Array.isArray(v)? v : String(v||'').split(/[、,，;；\/]/).map(x=>x.trim()).filter(Boolean);
 function ym(v){ const s=String(v||''); let m; if((m=/^(\d{4})[-\/.](\d{1,2})/.exec(s))) return m[1]+'-'+m[2].padStart(2,'0'); const d=new Date(s); return isNaN(d)? (s||TODAY) : d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -2424,9 +2427,9 @@ function clBadge(){
 }
 function clBox(){
   if(!$('#cl-url')) return;
-  $('#cl-url').value=CL.url; $('#cl-token').value=CL.token;
+  $('#cl-url').value=CL.url||CLOUD_DEFAULT; $('#cl-token').value=CL.token;
   let t;
-  if(!CL.url) t='尚未連線。照「網站架設教學」第 5 節建立 Google 試算表與 Apps Script，把網址貼到上面。';
+  if(!CL.url) t='尚未連線。上面的網址已經幫你填好，輸入管理密碼後按「連線並同步」（不填密碼＝只讀）。';
   else if(SANDBOX) t='已設定雲端網址。這裡是 Claude 預覽頁，瀏覽器會擋外部連線；放到 GitHub Pages 等自己的網址後就會自動同步。';
   else if(CL.err) t='同步失敗：'+CL.err;
   else if(CL.last && CL.token && CL.tokenOk===false){ t=`已同步 ${CLOUD.length} 則，但管理密碼不正確，所以目前是「只讀」：處理狀態不會寫回試算表、也看不到評論原文。`; }
@@ -2464,8 +2467,10 @@ function cloudPushReviews(rows){
 }
 function initCloud(){
   if(!$('#cl-connect')) return;
-  $('#cl-connect').onclick=()=>{ const u=$('#cl-url').value.trim(); if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(u)) return msg($('#cl-msg'),'網址格式不對：請貼上部署後拿到、開頭是 https://script.google.com/macros/s/、結尾是 /exec 的網址。',true);
-    CL.url=u; CL.token=$('#cl-token').value.trim(); CL.err=''; clSave(); cloudSync(); startCloudTimer(); };
+  $('#cl-connect').onclick=()=>{ const raw=$('#cl-url').value.replace(/\s+/g,''); const m=raw.match(CL_EXEC_RE);
+    const u = m? m[0] : (raw===''? CLOUD_DEFAULT : '');
+    if(!u){ $('#cl-url').value=CLOUD_DEFAULT; return msg($('#cl-msg'),'網址格式不對（格子裡是：'+raw.slice(0,60)+(raw.length>60?'…':'')+'）。已換回預設網址，請直接再按一次「連線並同步」。',true); }
+    $('#cl-url').value=u; CL.url=u; CL.token=$('#cl-token').value.trim(); CL.err=''; clSave(); cloudSync(); startCloudTimer(); };
   $('#cl-now').onclick=()=>cloudSync();
   $('#cl-off').onclick=()=>{ CL.url=''; CL.token=''; CL.err=''; CLOUD=[]; clSave(); clearInterval(CL.timer); clBox(); clBadge(); fillReviewFilters(); renderSources(); };
   clBox(); clBadge();
