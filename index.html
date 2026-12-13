@@ -174,6 +174,17 @@ code{font-family:ui-monospace,monospace;font-size:13px;background:var(--surface-
   .card,.issue{break-inside:avoid}
 }
 
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 10px;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:7px 14px;font-weight:600;cursor:pointer;color:var(--ink-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--accent-ink,#fff)}
+.src-line{margin:8px 0 0;font-size:13px;color:var(--ink-2)}
+.src-line b{color:var(--ink)}
+#ot-cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#ot-cards .mini{cursor:pointer}
+#ot-cards .mini.on{outline:2px solid var(--accent)}
+#ot-cards .mini small{display:block;color:var(--ink-2);font-size:12px;margin-top:2px}
+
 /* ---- v2 additions ---- */
 .scard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .scard{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--good);transition:transform .12s, box-shadow .12s}
@@ -255,6 +266,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
       <button role="tab" data-view="stores" aria-selected="false">門市</button>
       <button role="tab" data-view="todo" aria-selected="false">待改善評論</button>
       <button role="tab" data-view="reviews" aria-selected="false">評論資料庫</button>
+      <button role="tab" data-view="other" aria-selected="false">其他平台</button>
       <button role="tab" data-view="report" aria-selected="false">AI 改善報告</button>
       <button role="tab" data-view="import" aria-selected="false">匯入・AI 分析</button>
       <button role="tab" data-view="about" aria-selected="false">資料來源</button>
@@ -267,8 +279,9 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <!-- 總覽 -->
 <section class="view on" id="v-overview">
   <h2>評論總覽</h2>
-  <p class="sub">整合 Google 地圖、Dcard、Instagram、Facebook、部落格的公開評論，涵蓋全台 48 家門市。點任一家門市可看該店數據與評論。</p>
+  <p class="sub">整合 Google 地圖與其他平台（店內 QR 意見表、Dcard、Threads、PTT、Instagram、部落格、foodpanda）的評論，涵蓋全台 48 家門市。點任一家門市可看該店數據與評論。</p>
   <div class="grid g4" id="kpis"></div>
+  <p class="src-line" id="ov-src"></p>
   <div class="alert" id="overview-alert"></div>
   <h3 style="margin-top:18px">需要關注的門市 <span class="count">（警示、注意；點卡片進入門市）</span></h3>
   <div class="scard-grid" id="store-grid"></div>
@@ -347,6 +360,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
   <h2>待改善評論</h2>
   <p class="sub">所有 1–3★ 負面評論集中在這裡。逐則看完後把狀態改成「處理中」或「已改善」，方便追蹤各店改善進度。</p>
   <div class="filters no-print">
+    <select id="td-src"><option value="">全部來源</option><option value="google">Google 地圖</option><option value="other">其他平台</option></select>
     <select id="td-store"></select>
     <select id="td-star"><option value="">全部星等</option><option value="1">只看 1★</option><option value="2">只看 2★</option><option value="3">只看 3★</option><option value="u">只看食安／衛生</option></select>
     <select id="td-time"><option value="12">近 12 個月</option><option value="">全部時間</option></select>
@@ -362,7 +376,8 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <!-- 評論資料庫 -->
 <section class="view" id="v-reviews">
   <h2>評論資料庫</h2>
-  <p class="sub">每則評論都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。</p>
+  <p class="sub">每則評論都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。Google 地圖與其他平台分開列出，用下方按鈕切換。</p>
+  <div class="seg no-print" id="rv-src" role="group" aria-label="評論來源"><button data-src="google" class="on">Google 地圖</button><button data-src="other">其他平台</button><button data-src="">全部來源</button></div>
   <div class="filters no-print">
     <input type="search" id="rv-q" placeholder="搜尋關鍵字，例如：冰塊、珍珠、態度">
     <select id="rv-plat"></select>
@@ -375,6 +390,24 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
   </div>
   <p class="count" id="rv-count"></p>
   <div class="card" style="padding:0" id="rv-list"></div>
+</section>
+
+<!-- 其他平台 -->
+<section class="view" id="v-other">
+  <h2>其他平台評論</h2>
+  <p class="sub">Google 地圖以外的評論集中在這裡：店內 QR 意見表、Dcard、Threads、PTT、Instagram、部落格、外送平台（foodpanda）等，和 Google 評論分開統計。社群貼文多半沒有星等，正負面由 AI 判斷。</p>
+  <div class="minis" id="ot-cards"></div>
+  <div class="filters no-print">
+    <input type="search" id="ot-q" placeholder="搜尋關鍵字，例如：甜、芋泥、外送">
+    <select id="ot-plat"></select>
+    <select id="ot-store"></select>
+    <select id="ot-sent"><option value="">全部情緒</option><option value="1">正面</option><option value="0">中立</option><option value="-1">負面</option></select>
+    <select id="ot-time"><option value="">全部時間</option><option value="12">近 12 個月</option></select>
+    <button class="btn" id="ot-export">匯出 CSV</button>
+  </div>
+  <p class="count" id="ot-count"></p>
+  <div class="card" style="padding:0" id="ot-list"></div>
+  <p class="foot" style="margin-top:10px">怎麼加入新的其他平台評論：顧客掃店內 QR 碼填意見表會自動進來；在 Dcard、Threads、IG、外送平台看到的評論，可到「匯入・AI 分析」貼上（平台欄寫 Dcard、Threads 等），或請 Claude 每週代為搜尋匯入。</p>
 </section>
 
 <!-- AI 改善報告 -->
@@ -401,6 +434,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <div id="wk-diff" style="margin:6px 0 4px"></div>
     <h4 class="wk-h4">② 這週新進的評論</h4>
     <div class="minis" id="wk-kpis" style="grid-template-columns:repeat(4,1fr)"></div>
+    <p class="src-line" id="wk-src"></p>
     <div class="card" style="padding:0;max-height:440px;overflow:auto" id="wk-new"></div>
     <h4 class="wk-h4">③ 本週 AI 改善建議</h4>
     <textarea id="wk-ai" style="min-height:130px" placeholder="按「請 AI 寫本週建議」，或直接輸入"></textarea>
@@ -1976,10 +2010,18 @@ function bindStatus(root, after){
 }
 const storeLow = k => allReviews().filter(r=>r.store===k && r.rating!=null && r.rating<=3);
 const inTodo = r => actionable(r) && (r.plat==='Google 地圖' || r.src==='import' || r.src==='cloud');
+// 評論來源：Google 地圖 vs 其他平台（店內 QR 意見表、Dcard、Threads、PTT、IG、部落格、外送平台…）
+const isGoogle = r => /Google/.test(r.plat||'');
+const isOtherPlat = r => !isGoogle(r);
+const bySrc = src => r => !src || (src==='google'? isGoogle(r) : isOtherPlat(r));
+function platCounts(list){ const m={}; list.forEach(r=>{ const k=r.plat||'其他'; m[k]=(m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); }
+function srcLine(list){ const g=list.filter(isGoogle).length, o=list.filter(isOtherPlat); const pc=platCounts(o);
+  return `<b>Google 地圖</b> ${nf(g)} 則｜<a href="#other"><b>其他平台</b> ${nf(o.length)} 則</a>`+(pc.length? '（'+pc.map(([k,n])=>esc(k)+' '+n).join('、')+'）' : ''); }
 function pendingCount(k){ return allReviews().filter(r=>(!k||r.store===k) && inTodo(r) && getSt(r)!=='done' && isRecent(r.date)).length; }
 
 // ---------- 總覽 ----------
 function renderOverview(){
+  if($('#ov-src')) $('#ov-src').innerHTML='評論來源：'+srcLine(allReviews());
   const totN=STORES.reduce((a,s)=>a+s.n,0), totS=STORES.reduce((a,s)=>a+s.avg*s.n,0);
   const r12n=DETAIL_STORES.reduce((a,s)=>a+s.r12n,0), r12s=DETAIL_STORES.reduce((a,s)=>a+s.raw.r12[1],0), r12neg=DETAIL_STORES.reduce((a,s)=>a+s.r12neg,0);
   const collected=DETAIL_STORES.reduce((a,s)=>a+s.collected,0);
@@ -2151,8 +2193,8 @@ function fillTodoFilters(){
   $('#td-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('');
 }
 function todoList(){
-  const s=$('#td-store').value, star=$('#td-star').value, tm=$('#td-time').value, st=$('#td-status').value, tp=$('#td-topic').value;
-  return allReviews().filter(inTodo)
+  const s=$('#td-store').value, star=$('#td-star').value, tm=$('#td-time').value, st=$('#td-status').value, tp=$('#td-topic').value, src=($('#td-src')||{}).value||'';
+  return allReviews().filter(inTodo).filter(bySrc(src))
     .filter(r=>(!s||r.store===s)&&(!star||(star==='u'? isUrgent(r) : String(r.rating)===star))&&(!tm||isRecent(r.date))&&(!st||getSt(r)===st)&&(!tp||(r.topics||[]).includes(tp)))
     .sort((a,b)=>(sortKey(b.date)-sortKey(a.date)) || ((a.rating??6)-(b.rating??6)));
 }
@@ -2170,11 +2212,15 @@ function renderTodo(){
 }
 
 // ---------- 評論資料庫 ----------
+let RV_SRC='google';
 function fillReviewFilters(){
   const all=allReviews();
-  const plats=[...new Set(all.map(r=>r.plat))];
+  const plats=[...new Set(all.filter(bySrc(RV_SRC)).map(r=>r.plat))];
+  const curP=$('#rv-plat').value;
   const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
-  $('#rv-plat').innerHTML='<option value="">全部平台</option>'+plats.map(p=>`<option>${esc(p)}</option>`).join('');
+  $('#rv-plat').innerHTML='<option value="">'+(RV_SRC==='google'?'Google 地圖':RV_SRC==='other'?'其他平台（全部）':'全部平台')+'</option>'+(RV_SRC==='google'?'':plats.map(p=>`<option>${esc(p)}</option>`).join(''));
+  $('#rv-plat').value=plats.includes(curP)?curP:'';
+  fillOtherFilters();
   const cur=$('#rv-store').value;
   $('#rv-store').innerHTML='<option value="">全部門市</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
   $('#rv-store').value=cur;
@@ -2182,13 +2228,14 @@ function fillReviewFilters(){
 }
 function filteredReviews(){
   const q=$('#rv-q').value.trim(), p=$('#rv-plat').value, s=$('#rv-store').value, se=$('#rv-sent').value, t=$('#rv-topic').value, tm=$('#rv-time').value, star=$('#rv-star').value;
-  return allReviews().filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!t||(r.topics||[]).includes(t))&&(!tm||isRecent(r.date))&&(!star||(star==='low'? (r.rating!=null&&r.rating<=2) : String(r.rating)===star))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')).includes(q)))
+  return allReviews().filter(bySrc(RV_SRC)).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!t||(r.topics||[]).includes(t))&&(!tm||isRecent(r.date))&&(!star||(star==='low'? (r.rating!=null&&r.rating<=2) : String(r.rating)===star))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')).includes(q)))
     .sort((a,b)=>sortKey(b.date)-sortKey(a.date));
 }
 function renderReviews(){
   const list=filteredReviews();
   const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
-  $('#rv-count').textContent=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`;
+  document.querySelectorAll('#rv-src button').forEach(b=>b.classList.toggle('on', b.dataset.src===RV_SRC));
+  $('#rv-count').textContent=(RV_SRC==='google'?'Google 地圖：':RV_SRC==='other'?'其他平台：':'全部來源：')+`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(RV_SRC==='google'? '。店內 QR 意見表與其他平台的評論請按「其他平台」。' : '');
   $('#rv-list').innerHTML = list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
   bindStatus($('#rv-list'));
 }
@@ -2198,6 +2245,39 @@ function exportReviews(list, name){
   download(name, lines.join('\n'));
 }
 
+// ---------- 其他平台 ----------
+let OT_PLAT='';
+function fillOtherFilters(){
+  if(!$('#ot-plat')) return;
+  const all=allReviews().filter(isOtherPlat);
+  const plats=platCounts(all).map(x=>x[0]);
+  const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
+  const cs=$('#ot-store').value;
+  $('#ot-plat').innerHTML='<option value="">全部其他平台</option>'+plats.map(p=>`<option>${esc(p)}</option>`).join('');
+  $('#ot-plat').value=plats.includes(OT_PLAT)?OT_PLAT:'';
+  $('#ot-store').innerHTML='<option value="">全部門市／地區</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
+  $('#ot-store').value=stores.includes(cs)?cs:'';
+}
+function otherList(){
+  const q=$('#ot-q').value.trim(), p=$('#ot-plat').value, s=$('#ot-store').value, se=$('#ot-sent').value, tm=$('#ot-time').value;
+  return allReviews().filter(isOtherPlat).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!tm||isRecent(r.date))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')+r.plat).includes(q)))
+    .sort((a,b)=>sortKey(b.date)-sortKey(a.date) || String(b.created||'').localeCompare(String(a.created||'')));
+}
+function renderOther(){
+  if(!$('#ot-list')) return;
+  fillOtherFilters();
+  const all=allReviews().filter(isOtherPlat);
+  const cards=[['', '全部其他平台', all]].concat(platCounts(all).map(([k])=>[k,k,all.filter(r=>r.plat===k)]));
+  $('#ot-cards').innerHTML=cards.map(([k,name,l])=>{ const pos=l.filter(r=>r.sent===1).length, neg=l.filter(r=>r.sent===-1 || (r.rating!=null&&r.rating<=2)).length; const last=l.map(r=>r.date).sort().pop()||'—';
+    return `<div class="card tight mini ${OT_PLAT===k?'on':''}" data-p="${esc(k)}" role="button" tabindex="0"><span class="count">${esc(name)}</span><b>${l.length}</b><small>正面 ${pos}・負面 ${neg}・最新 ${esc(last)}</small></div>`; }).join('');
+  $('#ot-cards').querySelectorAll('.mini').forEach(c=>c.onclick=()=>{ OT_PLAT=c.dataset.p; $('#ot-plat').value=OT_PLAT; renderOther(); });
+  const list=otherList();
+  const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
+  $('#ot-count').textContent=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`;
+  $('#ot-list').innerHTML=list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">目前還沒有其他平台的評論。</p>';
+  bindStatus($('#ot-list'));
+}
+
 // ---------- 資料來源 ----------
 function renderSources(){
   const g=REVIEWS.filter(r=>r.plat==='Google 地圖');
@@ -2205,21 +2285,25 @@ function renderSources(){
     ['Google 地圖（明細）','花蓮 9 家、台東 5 家門市', nf(DETAIL_STORES.reduce((a,s)=>a+s.n,0))+' 則評分','完整星等分布；每店讀取最新 57–300 則（共 '+nf(DETAIL_STORES.reduce((a,s)=>a+s.collected,0))+' 則）。其中 1–3★ 有文字的 '+g.filter(r=>r.rating<=3&&STORE_META[r.store].detail).length+' 則全部收錄成摘要，另收錄每店 10 則代表性好評'],
     ['Google 地圖（全台補齊）','其餘 '+(STORES.length-DETAIL_STORES.length)+' 家門市（花蓮 1、台東 17、外縣市 16）', nf(STORES.filter(s=>!s.detail).reduce((a,s)=>a+s.n,0))+' 則評分','2026-12-08 從 Google 地圖搜尋結果整理總評分與評分數；池上、成功、富里另有完整星等分布。2026-12-09 由雲端資料庫匯入 33 家的評論（每店約 6–12 則：評分最低與最新的評論），之後每週新評論自動加入'],
     ['雲端資料庫', 'Google 試算表＋Apps Script', (CL.url? CLOUD.length+' 則' : '尚未連線'), '店內 QR 意見表、Google 商家評論（官方 API）、管理者貼上的評論；Gemini 每 30 分鐘自動分析'],
-    ['Dcard','站內搜尋「叮哥」', REVIEWS.filter(r=>r.plat==='Dcard').length+' 篇','遊記、校板、手搖板中對叮哥的評價'],
-    ['Instagram','#叮哥茶飲 搜尋結果', REVIEWS.filter(r=>r.plat==='Instagram').length+' 篇','公開貼文說明文字；多為美食帳號'],
+    ['店內 QR 意見表（其他平台）','顧客掃店內 QR 碼填寫', allReviews().filter(r=>/意見表/.test(r.plat)).length+' 則','送出後自動進雲端試算表並由 Gemini 分析；列在「其他平台」，不和 Google 評論混在一起'],
+    ['Dcard','站內搜尋「叮哥」', allReviews().filter(r=>r.plat==='Dcard').length+' 篇','遊記、校板、手搖板中對叮哥的評價'],
+    ['Threads','搜尋「叮哥 茶飲」', allReviews().filter(r=>r.plat==='Threads').length+' 篇','2025–2026 年網友心得；不收店家自己的帳號'],
+    ['PTT','Drink、Food、Taitung 等看板', allReviews().filter(r=>r.plat==='PTT').length+' 篇','2016–2024 年的心得與食記（較舊，作為長期口碑參考）'],
+    ['foodpanda','各門市外送評論頁', allReviews().filter(r=>r.plat==='foodpanda').length+' 則','外送平台多數只有星等、文字評論很少；部分頁面有防爬蟲限制，只收錄能公開瀏覽的'],
+    ['Instagram','#叮哥茶飲 搜尋結果', allReviews().filter(r=>r.plat==='Instagram').length+' 篇','公開貼文說明文字；多為美食帳號'],
     ['Facebook','貼文搜尋「叮哥茶飲」', SOCIAL_POSTS.length+' 篇','多為店家貼文（活動、徵才、公休），列為社群動態，不計入情緒分析'],
-    ['部落格／媒體','網路搜尋食記', REVIEWS.filter(r=>r.plat==='部落格').length+' 篇','2021–2026 年的食記與推薦文']];
+    ['部落格／媒體','網路搜尋食記', allReviews().filter(r=>r.plat==='部落格').length+' 篇','2021–2026 年的食記與推薦文']];
   $('#source-table').innerHTML='<thead><tr>'+rows[0].map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+r.map((c,i)=>`<td${i===2?' class="num"':''}>${c}</td>`).join('')+'</tr>').join('')+'</tbody>'+
     '<tbody><tr><td colspan="4"><b class="count">Facebook 店家社群動態</b><ul style="margin:4px 0 0;padding-left:18px">'+SOCIAL_POSTS.map(p=>`<li>${esc(p[1])}（${esc(p[2])}）：${esc(p[3])}</li>`).join('')+'</ul></td></tr></tbody>';
 }
 
 // ---------- 導覽 ----------
-const VIEWS=['overview','stores','todo','reviews','report','import','about'];
+const VIEWS=['overview','stores','todo','reviews','other','report','import','about'];
 function go(view, keep){
   let sec=view, tab=view;
   if(view.startsWith('store-')){ const key=CODE2STORE[view.slice(6)]; if(!key) return go('stores'); renderStoreDetail(key); sec='store'; tab='stores'; }
   else if(!VIEWS.includes(view)) { view='overview'; sec=tab='overview'; }
-  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='report'){ renderWeekly(); renderMonthly(); }
+  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='other') renderOther(); if(sec==='report'){ renderWeekly(); renderMonthly(); }
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.view===tab?'true':'false'));
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+sec));
   if(location.hash.slice(1)!==view){ try{ history.replaceState(null,'','#'+view); }catch(e){} }
@@ -2527,7 +2611,9 @@ function renderWeekly(){
   const low=list.filter(r=>r.rating!=null&&r.rating<=3 || r.sent===-1);
   const stores=[...new Set(list.map(r=>r.store))];
   $('#wk-kpis').innerHTML=[['本期新評論',list.length],['低分／負面',low.length],['涉及門市',stores.length],['已改善項目',Object.values(WK.progress).filter(p=>p.st==='done').length+'／'+ISSUES.length]].map(k=>`<div class="card tight mini"><span class="count">${k[0]}</span><b>${k[1]}</b></div>`).join('');
-  $('#wk-new').innerHTML = list.length? list.slice(0,60).map(r=>rvCard(r)).join('') : '<p style="padding:14px" class="count">這段期間沒有新評論。只要在下方更新改善項目的進度，按「儲存並結算本期」即可。</p>';
+  if($('#wk-src')) $('#wk-src').innerHTML = list.length? '本期來源：'+srcLine(list) : '';
+  const ordered = list.filter(isGoogle).concat(list.filter(isOtherPlat));
+  $('#wk-new').innerHTML = list.length? ordered.slice(0,60).map(r=>rvCard(r)).join('') : '<p style="padding:14px" class="count">這段期間沒有新評論。只要在下方更新改善項目的進度，按「儲存並結算本期」即可。</p>';
   bindStatus($('#wk-new'));
   $('#wk-ai-btn').disabled=!list.length; $('#wk-ai').value = WK.ai || (list.length? '' : '本週無新評論，持續追蹤下列改善項目。');
   // 改善項目進度
@@ -2644,7 +2730,7 @@ function renderMonthly(){
   $('#mo-stores').innerHTML = d.stores.length? `<table><thead><tr><th>門市</th><th class="num">評論</th><th class="num">低分</th><th class="num">平均★</th><th>主要問題</th><th class="num">未處理</th></tr></thead><tbody>`+
     d.stores.map(s=>`<tr><td>${esc(disp(s.k))}</td><td class="num">${s.n}</td><td class="num" style="color:${s.low?'var(--crit-ink)':'inherit'}">${s.low}</td><td class="num">${fmt(s.avg,1)}</td><td>${esc(s.low? s.top : '—')}</td><td class="num">${s.pend}</td></tr>`).join('')+'</tbody></table>' : '<p class="count" style="padding:12px">本月沒有評論。</p>';
   $('#mo-topics').innerHTML = (d.topics.length? d.topics.slice(0,8).map(([t,n])=>`<div class="mo-bar"><span>${esc(t)}</span><i style="width:${Math.round(100*n/maxT)}%"></i><b>${n}</b></div>`).join('') : '<p class="count">本月沒有低分評論。</p>')+
-    `<h4 class="wk-h4">評論來源</h4>`+(d.src.length? d.src.map(([k,n])=>`<span class="pill">${esc(k)} ${n} 則</span>`).join('') : '<p class="count">—</p>');
+    `<h4 class="wk-h4">評論來源</h4>`+(d.list.length? `<p class="src-line" style="margin:0">${srcLine(d.list)}</p>` : '<p class="count">—</p>');
   $('#mo-prog').innerHTML = ISSUES.map((it,i)=>{ const p=d.prog[i]||{st:'todo'}; return `<li><b>${esc(it.t.split('：')[0])}</b>：<span class="st-txt st-${p.st}">${PROG_LABEL[p.st]}</span>${p.note?'（'+esc(p.note)+'）':''}</li>`; }).join('');
   $('#mo-reps').innerHTML = d.reps.length? d.reps.map(r=>`<details class="wk-h"><summary><b>${esc(r.label||r.week)}</b>　新評論 ${r.newCount||0} 則・低分 ${r.lowCount||0} 則</summary><div style="white-space:pre-wrap;margin:8px 0">${esc(r.aiText||'（無 AI 建議）')}</div></details>`).join('') : '<p class="count">本月還沒有儲存的週報；在上方「本期週報」按「儲存並結算本期」後會出現在這裡。</p>';
   const lows=d.low.slice().sort((a,b)=>(a.rating??6)-(b.rating??6));
@@ -2701,7 +2787,10 @@ function initMonthly(){
 // ---------- 啟動 ----------
 fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initWeekly(); initMonthly(); initCloud();
 ['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
-['#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
+['#td-src','#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
+document.querySelectorAll('#rv-src button').forEach(b=>b.onclick=()=>{ RV_SRC=b.dataset.src; fillReviewFilters(); renderReviews(); });
+['#ot-q','#ot-plat','#ot-store','#ot-sent','#ot-time'].forEach(s=>$(s).addEventListener(s==='#ot-q'?'input':'change', ()=>{ if(s==='#ot-plat') OT_PLAT=$('#ot-plat').value; renderOther(); }));
+$('#ot-export').onclick=()=>exportReviews(otherList(),'叮咚AI_其他平台評論.csv');
 $('#st-region').onchange=renderStores;
 document.querySelectorAll('#sd-chips button').forEach(b=>b.onclick=()=>{ SD.filter=b.dataset.f; syncChips(); renderStoreReviews(); });
 $('#sd-topic').onchange=()=>{ SD.topic=$('#sd-topic').value; renderStoreReviews(); };
