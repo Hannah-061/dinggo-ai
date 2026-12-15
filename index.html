@@ -403,6 +403,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <input type="search" id="ot-q" placeholder="搜尋關鍵字，例如：甜、芋泥、外送">
     <select id="ot-plat"></select>
     <select id="ot-store"></select>
+    <select id="ot-topic"></select>
     <select id="ot-sent"><option value="">全部情緒</option><option value="1">正面</option><option value="0">中立</option><option value="-1">負面</option></select>
     <select id="ot-time"><option value="">全部時間</option><option value="12">近 12 個月</option></select>
     <button class="btn" id="ot-export">匯出 CSV</button>
@@ -2233,7 +2234,7 @@ function fillReviewFilters(){
   $('#rv-store').innerHTML='<option value="">全部門市</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
   $('#rv-store').value=cur;
   const curT=$('#rv-topic').value;
-  $('#rv-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('')+'<option value="__noise">無關留言／待人工確認</option>';
+  $('#rv-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('')+NOISE_TOPICS.map(t=>`<option>${t}</option>`).join('');
   $('#rv-topic').value=curT;
 }
 function filteredReviews(){
@@ -2259,8 +2260,11 @@ function exportReviews(list, name){
 let OT_PLAT='';
 function fillOtherFilters(){
   if(!$('#ot-plat')) return;
-  const all=allReviews().filter(isOtherPlat);
+  const all=allReviewsAll().filter(isOtherPlat);
   const plats=platCounts(all).map(x=>x[0]);
+  const ct=$('#ot-topic').value;
+  $('#ot-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.concat(NOISE_TOPICS).map(t=>`<option>${t}</option>`).join('');
+  $('#ot-topic').value=ct;
   const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
   const cs=$('#ot-store').value;
   $('#ot-plat').innerHTML='<option value="">全部其他平台</option>'+plats.map(p=>`<option>${esc(p)}</option>`).join('');
@@ -2269,22 +2273,22 @@ function fillOtherFilters(){
   $('#ot-store').value=stores.includes(cs)?cs:'';
 }
 function otherList(){
-  const q=$('#ot-q').value.trim(), p=$('#ot-plat').value, s=$('#ot-store').value, se=$('#ot-sent').value, tm=$('#ot-time').value;
-  return allReviews().filter(isOtherPlat).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!tm||isRecent(r.date))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')+r.plat).includes(q)))
+  const q=$('#ot-q').value.trim(), p=$('#ot-plat').value, s=$('#ot-store').value, se=$('#ot-sent').value, tm=$('#ot-time').value, tp=$('#ot-topic').value;
+  return allReviewsAll().filter(isOtherPlat).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(!tp||(r.topics||[]).includes(tp))&&(se===''||String(r.sent)===se)&&(!tm||isRecent(r.date))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')+r.plat).includes(q)))
     .sort((a,b)=>sortKey(b.date)-sortKey(a.date) || String(b.created||'').localeCompare(String(a.created||'')));
 }
 function renderOther(){
   if(!$('#ot-list')) return;
   fillOtherFilters();
-  const all=allReviews().filter(isOtherPlat);
-  const cards=[['', '全部其他平台', all]].concat(platCounts(all).map(([k])=>[k,k,all.filter(r=>r.plat===k)]));
-  $('#ot-cards').innerHTML=cards.map(([k,name,l])=>{ const pos=l.filter(r=>r.sent===1).length, neg=l.filter(r=>r.sent===-1 || (r.rating!=null&&r.rating<=2)).length; const last=l.map(r=>r.date).sort().pop()||'—';
-    return `<div class="card tight mini ${OT_PLAT===k?'on':''}" data-p="${esc(k)}" role="button" tabindex="0"><span class="count">${esc(name)}</span><b>${l.length}</b><small>正面 ${pos}・負面 ${neg}・最新 ${esc(last)}</small></div>`; }).join('');
+  const all=allReviews().filter(isOtherPlat), noiseAll=allReviewsAll().filter(r=>isOtherPlat(r)&&isNoise(r));
+  const cards=[['', '全部其他平台', all, noiseAll]].concat(platCounts(all).map(([k])=>[k,k,all.filter(r=>r.plat===k),noiseAll.filter(r=>r.plat===k)]));
+  $('#ot-cards').innerHTML=cards.map(([k,name,l,nz])=>{ const pos=l.filter(r=>r.sent===1).length, neg=l.filter(r=>r.sent===-1 || (r.rating!=null&&r.rating<=2)).length; const last=l.map(r=>r.date).sort().pop()||'—';
+    return `<div class="card tight mini ${OT_PLAT===k?'on':''}" data-p="${esc(k)}" role="button" tabindex="0"><span class="count">${esc(name)}</span><b>${l.length}</b><small>正面 ${pos}・負面 ${neg}・最新 ${esc(last)}${nz.length?`<br>另 ${nz.length} 則無關／待確認（不列入）`:''}</small></div>`; }).join('');
   $('#ot-cards').querySelectorAll('.mini').forEach(c=>c.onclick=()=>{ OT_PLAT=c.dataset.p; $('#ot-plat').value=OT_PLAT; renderOther(); });
   const list=otherList();
   const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
-  const nz=allReviewsAll().filter(r=>isOtherPlat(r)&&isNoise(r)).length;
-  $('#ot-count').innerHTML=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(nz? `。另有 ${nz} 則無關留言／待人工確認不列入統計，可到<a href="javascript:void(0)" onclick="showNoise()">評論資料庫的「無關／待確認」</a>查看` : '');
+  const nz=list.filter(isNoise).length;
+  $('#ot-count').innerHTML=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(nz? `；其中 ${nz} 則是無關留言／待人工確認（灰色標籤），不列入統計。也可以在<a href="javascript:void(0)" onclick="showNoise()">評論資料庫的「無關／待確認」</a>查看` : '');
   $('#ot-list').innerHTML=list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">目前還沒有其他平台的評論。</p>';
   bindStatus($('#ot-list'));
 }
@@ -2801,7 +2805,7 @@ fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSour
 ['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
 ['#td-src','#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
 document.querySelectorAll('#rv-src button').forEach(b=>b.onclick=()=>{ RV_SRC=b.dataset.src; fillReviewFilters(); renderReviews(); });
-['#ot-q','#ot-plat','#ot-store','#ot-sent','#ot-time'].forEach(s=>$(s).addEventListener(s==='#ot-q'?'input':'change', ()=>{ if(s==='#ot-plat') OT_PLAT=$('#ot-plat').value; renderOther(); }));
+['#ot-q','#ot-plat','#ot-store','#ot-topic','#ot-sent','#ot-time'].forEach(s=>$(s).addEventListener(s==='#ot-q'?'input':'change', ()=>{ if(s==='#ot-plat') OT_PLAT=$('#ot-plat').value; renderOther(); }));
 $('#ot-export').onclick=()=>exportReviews(otherList(),'叮咚AI_其他平台評論.csv');
 $('#st-region').onchange=renderStores;
 document.querySelectorAll('#sd-chips button').forEach(b=>b.onclick=()=>{ SD.filter=b.dataset.f; syncChips(); renderStoreReviews(); });
