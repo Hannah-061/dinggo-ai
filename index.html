@@ -187,6 +187,10 @@ code{font-family:ui-monospace,monospace;font-size:13px;background:var(--surface-
 
 .badge.bn{background:var(--surface-2);color:var(--ink-2);border:1px dashed var(--line)}
 
+.drv-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-top:10px}
+.drv-cols ul{margin:4px 0 0;padding-left:18px;line-height:1.7}
+@media (max-width:700px){.drv-cols{grid-template-columns:1fr}}
+
 /* ---- v2 additions ---- */
 .scard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .scard{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--good);transition:transform .12s, box-shadow .12s}
@@ -284,6 +288,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
   <p class="sub">整合 Google 地圖與其他平台（店內 QR 意見表、Dcard、Threads、PTT、Instagram、部落格、foodpanda）的評論，涵蓋全台 48 家門市。點任一家門市可看該店數據與評論。</p>
   <div class="grid g4" id="kpis"></div>
   <p class="src-line" id="ov-src"></p>
+  <p class="src-line" id="ov-drv"></p>
   <div class="alert" id="overview-alert"></div>
   <h3 style="margin-top:18px">需要關注的門市 <span class="count">（警示、注意；點卡片進入門市）</span></h3>
   <div class="scard-grid" id="store-grid"></div>
@@ -426,7 +431,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     </div>
   </div>
   <div class="msg" id="report-msg"></div>
-  <div class="no-print rp-jump"><span class="count">跳到：</span><button class="btn sm" data-jump="weekly">本期週報</button><button class="btn sm" data-jump="monthly">月報</button><button class="btn sm" data-jump="issues-h">整體改善重點</button></div>
+  <div class="no-print rp-jump"><span class="count">跳到：</span><button class="btn sm" data-jump="weekly">本期週報</button><button class="btn sm" data-jump="monthly">月報</button><button class="btn sm" data-jump="drivers">評分影響因素</button><button class="btn sm" data-jump="issues-h">整體改善重點</button></div>
   <div class="card no-print" id="weekly" style="margin-bottom:16px">
     <h3 id="wk-title" style="margin-bottom:2px">本期週報</h3>
     <p class="count" id="wk-since" style="margin-top:0"></p>
@@ -468,6 +473,16 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     </div>
     <h4 class="wk-h4">本月低分／負面評論</h4>
     <div class="card mo-low" style="padding:0" id="mo-low"></div>
+  </div>
+  <div class="card" id="drivers" style="margin-bottom:16px">
+    <h3 style="margin-top:0">評分影響因素（多元迴歸分析）</h3>
+    <p class="sub" style="margin-top:2px">不只看哪裡要改善：同時找出哪些因素會拉高星等（優勢），哪些會拉低（問題），並用統計檢定確認不是巧合。新評論進來會自動重算。</p>
+    <p id="drv-lead" style="font-size:15px;line-height:1.6;margin:6px 0 10px"></p>
+    <div id="drv-chart" class="chart"></div>
+    <div id="drv-cols" class="drv-cols"></div>
+    <details style="margin-top:10px"><summary>看完整迴歸結果表</summary><div class="tablebox" style="margin-top:8px" id="drv-table"></div></details>
+    <p class="foot" id="drv-method"></p>
+    <div id="drv-body"></div>
   </div>
   <h3 style="margin-top:4px" id="issues-h">整體改善重點（依全部評論分析）</h3>
   <div id="ai-report-extra"></div>
@@ -2029,6 +2044,7 @@ function pendingCount(k){ return allReviews().filter(r=>(!k||r.store===k) && inT
 
 // ---------- 總覽 ----------
 function renderOverview(){
+  drvOverviewLine();
   if($('#ov-src')) $('#ov-src').innerHTML='評論來源：'+srcLine(allReviews());
   const totN=STORES.reduce((a,s)=>a+s.n,0), totS=STORES.reduce((a,s)=>a+s.avg*s.n,0);
   const r12n=DETAIL_STORES.reduce((a,s)=>a+s.r12n,0), r12s=DETAIL_STORES.reduce((a,s)=>a+s.raw.r12[1],0), r12neg=DETAIL_STORES.reduce((a,s)=>a+s.r12neg,0);
@@ -2318,7 +2334,7 @@ function go(view, keep){
   let sec=view, tab=view;
   if(view.startsWith('store-')){ const key=CODE2STORE[view.slice(6)]; if(!key) return go('stores'); renderStoreDetail(key); sec='store'; tab='stores'; }
   else if(!VIEWS.includes(view)) { view='overview'; sec=tab='overview'; }
-  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='other') renderOther(); if(sec==='report'){ renderWeekly(); renderMonthly(); }
+  if(sec==='overview') renderOverview(); if(sec==='stores') renderStores(); if(sec==='todo') renderTodo(); if(sec==='reviews') renderReviews(); if(sec==='other') renderOther(); if(sec==='report'){ renderWeekly(); renderMonthly(); renderDrivers(); }
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.view===tab?'true':'false'));
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+sec));
   if(location.hash.slice(1)!==view){ try{ history.replaceState(null,'','#'+view); }catch(e){} }
@@ -2798,6 +2814,113 @@ function initMonthly(){
   $('#mo-ai-text').oninput=()=>{ MO.ai=$('#mo-ai-text').value; MO.edited=true; $('#mo-ai-print').textContent=MO.ai; };
   document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const el=document.getElementById(b.dataset.jump); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
   renderMonthly();
+}
+
+// ---------- 評分影響因素（多元迴歸） ----------
+// 依變數：星等 1–5；自變數：各主題、品項系列「有沒有被提到」(0/1)。
+// 收集時刻意多收了負評，所以依 Google 實際星等分布加權（加權最小平方法），標準誤用穩健標準誤（HC1）。
+const DRV_FAMILIES = [['紅烏龍系列',/紅烏龍/],['洛神系列',/洛神/],['柳橙系列',/柳橙/],['鮮奶系列',/鮮奶/],['珍珠類',/珍珠|珍奶|波霸/]];
+let DRV_CACHE = {key:'', res:null};
+
+function drvInverse(M){
+  const m=M.length, a=M.map((r,i)=>r.concat(Array.from({length:m},(_,j)=>i===j?1:0)));
+  for(let c=0;c<m;c++){
+    let piv=c; for(let r=c+1;r<m;r++) if(Math.abs(a[r][c])>Math.abs(a[piv][c])) piv=r;
+    [a[c],a[piv]]=[a[piv],a[c]];
+    const d=a[c][c]; if(Math.abs(d)<1e-10) return null;
+    for(let j=0;j<2*m;j++) a[c][j]/=d;
+    for(let r=0;r<m;r++) if(r!==c){ const f=a[r][c]; if(f) for(let j=0;j<2*m;j++) a[r][j]-=f*a[c][j]; }
+  }
+  return a.map(r=>r.slice(m));
+}
+
+function drvModel(){
+  const rows=allReviews().filter(r=>r.rating>=1&&r.rating<=5);
+  const key=rows.length+'|'+CLOUD.length+'|'+IMPORTED.length;
+  if(DRV_CACHE.key===key) return DRV_CACHE.res;
+  // 母體星等分布：14 家詳細門市的 Google 星等統計
+  const H=[0,0,0,0,0]; STORES.filter(s=>s.raw&&s.raw.h).forEach(s=>s.raw.h.forEach((v,i)=>H[i]+=v));
+  const S=[1,2,3,4,5].map(k=>rows.filter(r=>r.rating===k).length);
+  const totH=H.reduce((a,b)=>a+b,0), totS=S.reduce((a,b)=>a+b,0);
+  const W=[0,1,2,3,4].map(i=>S[i]? (H[i]/totH)/(S[i]/totS) : 0);
+  const cand=TOPICS.filter(t=>t!=='其他').map(t=>({name:t, kind:'主題', f:r=>(r.topics||[]).includes(t)?1:0}))
+    .concat(DRV_FAMILIES.map(([n,re])=>({name:n, kind:'品項', f:r=>(r.drinks||[]).some(d=>re.test(d))?1:0})));
+  const vars=cand.map(v=>Object.assign(v,{m:rows.filter(r=>v.f(r)).length})).filter(v=>v.m>=10);
+  const X=rows.map(r=>[1].concat(vars.map(v=>v.f(r)))), y=rows.map(r=>r.rating), w=rows.map(r=>W[r.rating-1]);
+  const n=X.length, p=X[0]? X[0].length : 0;
+  let res=null;
+  if(n>p+20){
+    const A=Array.from({length:p},()=>Array(p).fill(0)), b=Array(p).fill(0);
+    for(let i=0;i<n;i++){ const xi=X[i], wi=w[i]; for(let j=0;j<p;j++){ if(!xi[j]) continue; b[j]+=wi*xi[j]*y[i]; for(let k=0;k<p;k++) if(xi[k]) A[j][k]+=wi*xi[j]*xi[k]; } }
+    const Ai=drvInverse(A);
+    if(Ai){
+      const beta=Ai.map(r=>r.reduce((s,v,j)=>s+v*b[j],0));
+      const e=X.map((x,i)=>y[i]-x.reduce((s,v,j)=>s+v*beta[j],0));
+      const M=Array.from({length:p},()=>Array(p).fill(0));
+      for(let i=0;i<n;i++){ const s=w[i]*w[i]*e[i]*e[i], xi=X[i]; for(let j=0;j<p;j++){ if(!xi[j]) continue; for(let k=0;k<p;k++) if(xi[k]) M[j][k]+=s; } }
+      const AM=Ai.map(r=>M[0].map((_,k)=>r.reduce((s,v,j)=>s+v*M[j][k],0)));
+      const V=AM.map(r=>Ai[0].map((_,k)=>r.reduce((s,v,j)=>s+v*Ai[j][k],0)*n/(n-p)));
+      const sw=w.reduce((a,b)=>a+b,0), ybar=y.reduce((s,v,i)=>s+w[i]*v,0)/sw;
+      const sst=y.reduce((s,v,i)=>s+w[i]*(v-ybar)**2,0), sse=e.reduce((s,v,i)=>s+w[i]*v*v,0);
+      const coefs=vars.map((v,j)=>{ const bb=beta[j+1], se=Math.sqrt(Math.max(V[j+1][j+1],0)), t=se? bb/se : 0, at=Math.abs(t);
+        return {name:v.name, kind:v.kind, m:v.m, b:bb, se, t, lo:bb-1.96*se, hi:bb+1.96*se,
+          sig: at>=2.576?'p<0.01': at>=1.96?'p<0.05': at>=1.645?'p<0.1':'不顯著', s: at>=1.96 }; }).sort((a,b)=>b.b-a.b);
+      res={n, p, plats:platCounts(rows).map(x=>x[0]), r2:1-sse/sst, intercept:beta[0], wMean:ybar, sampleMean:y.reduce((a,b)=>a+b,0)/n, popMean:H.reduce((s,v,i)=>s+v*(i+1),0)/totH, coefs};
+    }
+  }
+  DRV_CACHE={key, res};
+  return res;
+}
+
+const drvFmt = b => (b>=0?'+':'−')+Math.abs(b).toFixed(2)+'★';
+
+function drvChart(cs){
+  const rowH=26, top=30, left=118, right=70, W=760, plotW=W-left-right, Hh=top+cs.length*rowH+34;
+  let lo=Math.min(0,...cs.map(c=>c.lo)), hi=Math.max(0,...cs.map(c=>c.hi));
+  lo=Math.floor(lo*2)/2; hi=Math.ceil(hi*2)/2; if(hi-lo<1) hi=lo+1;
+  const xs=v=>left+(v-lo)/(hi-lo)*plotW;
+  const step=(hi-lo)>3?1:0.5, ticks=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step) ticks.push(+v.toFixed(2));
+  const col=c=> !c.s ? 'var(--ink-3)' : c.b>0 ? 'var(--good)' : 'var(--crit)';
+  let g=ticks.map(v=>`<line x1="${xs(v)}" x2="${xs(v)}" y1="${top-6}" y2="${top+cs.length*rowH}" style="stroke:${v===0?'var(--axis)':'var(--grid)'};stroke-width:${v===0?1.5:1}"/><text x="${xs(v)}" y="${top+cs.length*rowH+16}" text-anchor="middle" style="fill:var(--ink-2);font-size:11px">${v>0?'+':''}${v}</text>`).join('');
+  g+=`<text x="${xs(0)+6}" y="${top-12}" style="fill:var(--good-ink);font-size:11.5px;font-weight:700">→ 加分（優勢）</text><text x="${xs(0)-6}" y="${top-12}" text-anchor="end" style="fill:var(--crit-ink);font-size:11.5px;font-weight:700">扣分（待改善）←</text>`;
+  cs.forEach((c,i)=>{ const y=top+i*rowH+rowH/2, x=xs(c.b), x1=xs(Math.max(lo,c.lo)), x2=xs(Math.min(hi,c.hi));
+    const tipHtml=`<b>${esc(c.name)}</b>${c.kind}・${c.m} 則提到<br>對星等影響 ${drvFmt(c.b)}<br>95% 信賴區間 ${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}<br>${c.sig}`;
+    g+=`<g data-tip="${esc(tipHtml)}" style="cursor:default">`+
+      `<rect x="0" y="${y-rowH/2}" width="${W}" height="${rowH}" style="fill:transparent"/>`+
+      `<text x="${left-10}" y="${y+4}" text-anchor="end" style="fill:var(--ink);font-size:12.5px;${c.s?'font-weight:700':''}">${esc(c.name)}</text>`+
+      `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" style="stroke:${col(c)};stroke-width:2;stroke-linecap:round"/>`+
+      `<circle cx="${x}" cy="${y}" r="5" style="fill:${col(c)};stroke:var(--surface);stroke-width:2"/>`+
+      (c.s? `<text x="${Math.min(W-4, x2+8)}" y="${y+4}" style="fill:var(--ink);font-size:11.5px;font-weight:700">${drvFmt(c.b)}</text>` : '')+`</g>`; });
+  g+=`<text x="${left+plotW/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--ink-2);font-size:11.5px">對平均星等的影響（顆星）　點＝估計值，線＝95% 信賴區間</text>`;
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="各主題與品項對星等的影響（迴歸係數）" style="max-width:${W}px;display:block">${g}</svg>`;
+}
+
+function renderDrivers(){
+  const box=$('#drivers'); if(!box) return;
+  const m=drvModel();
+  if(!m){ $('#drv-body').innerHTML='<p class="count">有星等的評論太少，暫時無法做迴歸分析。</p>'; return; }
+  const pos=m.coefs.filter(c=>c.s&&c.b>0), neg=m.coefs.filter(c=>c.s&&c.b<0).sort((a,b)=>a.b-b.b), flat=m.coefs.filter(c=>!c.s&&Math.abs(c.b)<0.1&&c.m>=100);
+  const li=c=>`<li><b>${esc(c.name)}</b>（${c.m} 則提到）：平均 <b>${drvFmt(c.b)}</b>　<span class="count">${c.sig}</span></li>`;
+  $('#drv-lead').innerHTML=(neg[0]? `控制其他因素後，評論提到<b>「${esc(neg[0].name)}」</b>時星等平均 <b>${drvFmt(neg[0].b)}</b>，是最該先改善的問題；` : '目前沒有顯著的扣分因素；')+
+    (pos.length? '提到'+pos.slice(0,3).map(c=>`<b>「${esc(c.name)}」${drvFmt(c.b)}</b>`).join('、')+' 則會拉高評價，是要維持的優勢。' : '目前沒有顯著的加分因素。');
+  $('#drv-chart').innerHTML=drvChart(m.coefs)+`<p class="src-line"><span style="color:var(--good-ink)">●</span> 顯著加分　<span style="color:var(--crit-ink)">●</span> 顯著扣分　<span style="color:var(--ink-3)">●</span> 未達顯著（p≥0.05，可能只是巧合）</p>`;
+  bindTips($('#drv-chart'));
+  $('#drv-cols').innerHTML=
+    `<div><h4 class="wk-h4">加分因素：要維持的優勢</h4>${pos.length?'<ul>'+pos.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的加分因素。</p>'}</div>`+
+    `<div><h4 class="wk-h4">扣分因素：優先改善</h4>${neg.length?'<ul>'+neg.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的扣分因素。</p>'}</div>`+
+    (flat.length? `<div style="grid-column:1/-1"><p class="count" style="margin:0">${flat.map(c=>'<b>'+esc(c.name)+'</b>（'+c.m+' 則）').join('、')} 影響接近 0：被稱讚和被抱怨的情況差不多，好壞互相抵消，代表各店表現不一，適合拿好的門市當標竿。</p></div>`:'');
+  $('#drv-table').innerHTML='<table><thead><tr><th>變數</th><th>類型</th><th class="num">提到則數</th><th class="num">係數（★）</th><th class="num">95% 信賴區間</th><th class="num">t 值</th><th>顯著性</th></tr></thead><tbody>'+
+    m.coefs.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.kind}</td><td class="num">${c.m}</td><td class="num">${drvFmt(c.b)}</td><td class="num">${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}</td><td class="num">${c.t.toFixed(1)}</td><td>${c.sig}</td></tr>`).join('')+'</tbody></table>';
+  $('#drv-method').innerHTML=`<b>方法：</b>多元迴歸（加權最小平方法）。依變數是星等（1～5），自變數是 ${m.coefs.filter(c=>c.kind==='主題').length} 個主題和 ${m.coefs.filter(c=>c.kind==='品項').length} 個品項系列「有沒有被提到」（0／1）。`+
+    `樣本是 ${nf(m.n)} 則有星等的評論（${m.plats.join('、')}，不含無關留言）。收集時刻意多收了負評（樣本平均 ${m.sampleMean.toFixed(2)}★，Google 實際約 ${m.popMean.toFixed(2)}★），所以依 Google 實際星等分布加權，加權後平均 ${m.wMean.toFixed(2)}★；標準誤用穩健標準誤（HC1）。R² = ${m.r2.toFixed(2)}，代表主題和品項能解釋約 ${Math.round(m.r2*100)}% 的星等差異，其餘來自個人口味、當天狀況等文字沒寫到的因素。`+
+    `<br><b>解讀限制：</b>迴歸呈現的是「提到這件事的評論，平均星等高或低多少」，屬於統計上的關聯，不能直接證明因果。要確認因果，可以在門市改善某個問題（例如加強出餐核對）後，比較改善前後的星等和負評比例；新評論持續進來，這張圖也會自動重算。`;
+}
+
+function drvOverviewLine(){
+  const el=$('#ov-drv'); if(!el) return;
+  const m=drvModel(); if(!m){ el.innerHTML=''; return; }
+  const pos=m.coefs.filter(c=>c.s&&c.b>0).slice(0,2), neg=m.coefs.filter(c=>c.s&&c.b<0).sort((a,b)=>a.b-b.b).slice(0,2);
+  el.innerHTML='評分影響因素（迴歸）：'+(pos.length?'加分最多 '+pos.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+(neg.length?'；扣分最多 '+neg.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+'　<a href="javascript:void(0)" onclick="go(\'report\');setTimeout(()=>document.getElementById(\'drivers\').scrollIntoView({behavior:\'smooth\'}),60)">看分析 →</a>';
 }
 
 // ---------- 啟動 ----------
