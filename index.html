@@ -379,7 +379,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <section class="view" id="v-reviews">
   <h2>評論資料庫</h2>
   <p class="sub">每則評論都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。Google 地圖與其他平台分開列出，用下方按鈕切換。</p>
-  <div class="seg no-print" id="rv-src" role="group" aria-label="評論來源"><button data-src="google" class="on">Google 地圖</button><button data-src="other">其他平台</button><button data-src="">全部來源</button></div>
+  <div class="seg no-print" id="rv-src" role="group" aria-label="評論來源"><button data-src="google" class="on">Google 地圖</button><button data-src="other">其他平台</button><button data-src="">全部來源</button><button data-src="noise" id="rv-noise-btn">無關／待確認</button></div>
   <div class="filters no-print">
     <input type="search" id="rv-q" placeholder="搜尋關鍵字，例如：冰塊、珍珠、態度">
     <select id="rv-plat"></select>
@@ -2003,7 +2003,7 @@ function sevClass(r){ if(r.rating===1) return 'sev1'; if(r.rating===2) return 's
 function rvCard(r, opt={}){
   const act = actionable(r); const st = getSt(r);
   const badge = isNoise(r)? '' : r.rating===1? '<span class="badge b1">1★ 需改善</span>' : r.rating===2? '<span class="badge b2">2★ 需改善</span>' : (r.rating===3 && r.sent===-1)? '<span class="badge b3">3★ 待留意</span>' : '';
-  return `<div class="rv ${sevClass(r)} ${act&&st==='done'?'is-done':''}" data-id="${esc(r.id)}">
+  return `<div class="rv ${isNoise(r)?'':sevClass(r)} ${act&&st==='done'?'is-done':''}" data-id="${esc(r.id)}">
     <div class="top">${isNoise(r)?`<span class="badge bn">${(r.topics||[]).includes('無關留言')?'無關留言':'待人工確認'}・不列入統計</span>`:''}${badge}${isUrgent(r)?'<span class="badge b1">⚠ 食安／衛生</span>':''}<span class="plat">${esc(r.plat)}</span>${opt.showStore!==false?(STORE_META[r.store]?`<a href="#store-${STORE_META[r.store].code}">${esc(disp(r.store))}</a>`:`<span>${esc(r.store)}</span>`):''}<span>${esc(r.date)}</span>${stars(r.rating)}<span class="pill ${r.sent===1?'pos':r.sent===-1?'neg':'neu'}">${SENT[String(r.sent)]}</span>${r.rep?'<span class="pill">店家已回覆</span>':''}${r.src==='import'?'<span class="pill">匯入・'+esc(r.engine||'')+'</span>':''}${r.src==='cloud'?'<span class="pill">☁ 雲端・'+esc(r.engine||'')+'</span>':''}</div>
     <div class="side">${act?`<select class="st st-${st}" data-id="${esc(r.id)}" aria-label="處理狀態">${Object.entries(ST_LABEL).map(([k,v])=>`<option value="${k}" ${k===st?'selected':''}>${v}</option>`).join('')}</select>`:''}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" class="count">原文 ↗</a>`:''}</div>
     <div class="sum">${esc(r.sum)}${isNoise(r)&&r.text?`<span class="count">　原文：「${esc(String(r.text).slice(0,80))}」</span>`:''}</div>
@@ -2019,7 +2019,8 @@ const inTodo = r => actionable(r) && (r.plat==='Google 地圖' || r.src==='impor
 // 評論來源：Google 地圖 vs 其他平台（店內 QR 意見表、Dcard、Threads、PTT、IG、部落格、外送平台…）
 const isGoogle = r => /Google/.test(r.plat||'');
 const isOtherPlat = r => !isGoogle(r);
-const bySrc = src => r => !src || (src==='google'? isGoogle(r) : isOtherPlat(r));
+const bySrc = src => r => !src || (src==='noise'? isNoise(r) : src==='google'? isGoogle(r) : isOtherPlat(r));
+function showNoise(){ RV_SRC='noise'; go('reviews'); fillReviewFilters(); renderReviews(); }
 function platCounts(list){ const m={}; list.forEach(r=>{ const k=r.plat||'其他'; m[k]=(m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); }
 function srcLine(list){ const g=list.filter(isGoogle).length, o=list.filter(isOtherPlat); const pc=platCounts(o);
   return `<b>Google 地圖</b> ${nf(g)} 則｜<a href="#other"><b>其他平台</b> ${nf(o.length)} 則</a>`+(pc.length? '（'+pc.map(([k,n])=>esc(k)+' '+n).join('、')+'）' : ''); }
@@ -2225,6 +2226,7 @@ function fillReviewFilters(){
   const curP=$('#rv-plat').value;
   const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
   $('#rv-plat').innerHTML='<option value="">'+(RV_SRC==='google'?'Google 地圖':RV_SRC==='other'?'其他平台（全部）':'全部平台')+'</option>'+(RV_SRC==='google'?'':plats.map(p=>`<option>${esc(p)}</option>`).join(''));
+  const nN=all.filter(isNoise).length; if($('#rv-noise-btn')) $('#rv-noise-btn').textContent='無關／待確認 '+nN;
   $('#rv-plat').value=plats.includes(curP)?curP:'';
   fillOtherFilters();
   const cur=$('#rv-store').value;
@@ -2243,7 +2245,7 @@ function renderReviews(){
   const list=filteredReviews();
   const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
   document.querySelectorAll('#rv-src button').forEach(b=>b.classList.toggle('on', b.dataset.src===RV_SRC));
-  $('#rv-count').textContent=(RV_SRC==='google'?'Google 地圖：':RV_SRC==='other'?'其他平台：':'全部來源：')+`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(list.some(isNoise)? `；其中 ${list.filter(isNoise).length} 筆是無關留言或待人工確認，不列入統計` : '')+(RV_SRC==='google'? '。店內 QR 意見表與其他平台的評論請按「其他平台」。' : '');
+  $('#rv-count').textContent=(RV_SRC==='noise'?'無關留言／待人工確認（不列入任何統計）：':RV_SRC==='google'?'Google 地圖：':RV_SRC==='other'?'其他平台：':'全部來源：')+`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(RV_SRC!=='noise' && list.some(isNoise)? `；其中 ${list.filter(isNoise).length} 筆是無關留言或待人工確認，不列入統計` : '')+(RV_SRC==='google'? '。店內 QR 意見表與其他平台的評論請按「其他平台」。' : '');
   $('#rv-list').innerHTML = list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
   bindStatus($('#rv-list'));
 }
@@ -2282,7 +2284,7 @@ function renderOther(){
   const list=otherList();
   const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
   const nz=allReviewsAll().filter(r=>isOtherPlat(r)&&isNoise(r)).length;
-  $('#ot-count').innerHTML=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(nz? `。另有 ${nz} 則無關留言／待人工確認不列入統計，可到<a href="#reviews" onclick="RV_SRC='other';setTimeout(()=>{$('#rv-topic').value='__noise';renderReviews();},0)">評論資料庫</a>查看` : '');
+  $('#ot-count').innerHTML=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(nz? `。另有 ${nz} 則無關留言／待人工確認不列入統計，可到<a href="javascript:void(0)" onclick="showNoise()">評論資料庫的「無關／待確認」</a>查看` : '');
   $('#ot-list').innerHTML=list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">目前還沒有其他平台的評論。</p>';
   bindStatus($('#ot-list'));
 }
@@ -2621,7 +2623,7 @@ function renderWeekly(){
   const stores=[...new Set(list.map(r=>r.store))];
   $('#wk-kpis').innerHTML=[['本期新評論',list.length],['低分／負面',low.length],['涉及門市',stores.length],['已改善項目',Object.values(WK.progress).filter(p=>p.st==='done').length+'／'+ISSUES.length]].map(k=>`<div class="card tight mini"><span class="count">${k[0]}</span><b>${k[1]}</b></div>`).join('');
   const wkNoise = allReviewsAll().filter(r=>isNoise(r) && (r.src==='cloud'||r.src==='import') && createdMs(r)>=c.since).length;
-  if($('#wk-src')) $('#wk-src').innerHTML = (list.length? '本期來源：'+srcLine(list) : '')+(wkNoise? `<br>另有 ${wkNoise} 則無關留言／待人工確認，不列入週報（在評論資料庫可看到）` : '');
+  if($('#wk-src')) $('#wk-src').innerHTML = (list.length? '本期來源：'+srcLine(list) : '')+(wkNoise? `<br>另有 ${wkNoise} 則無關留言／待人工確認，不列入週報（<a href="javascript:void(0)" onclick="showNoise()">在評論資料庫查看</a>）` : '');
   const ordered = list.filter(isGoogle).concat(list.filter(isOtherPlat));
   $('#wk-new').innerHTML = list.length? ordered.slice(0,60).map(r=>rvCard(r)).join('') : '<p style="padding:14px" class="count">這段期間沒有新評論。只要在下方更新改善項目的進度，按「儲存並結算本期」即可。</p>';
   bindStatus($('#wk-new'));
