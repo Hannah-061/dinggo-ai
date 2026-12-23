@@ -358,6 +358,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <div class="card"><h3>顧客抱怨什麼（低分評論）</h3><div class="chart" id="sd-neg"></div></div>
     <div class="card"><h3>顧客稱讚什麼（4–5★ 評論）</h3><div class="chart" id="sd-pos"></div></div>
   </div>
+  <div class="card" style="margin-top:16px"><h3>評分影響因素：這家店（迴歸分析）</h3><p class="sub" style="margin-top:2px">哪些事會拉高、哪些會拉低這家店的星等，並和全台比較：看出要改善的地方，也看出這家店的優勢。</p><div id="sd-drv"></div></div>
   <div class="card" style="margin-top:16px"><h3>AI 分析與建議：這家店</h3><div id="sd-ai"></div></div>
   <div class="card" style="margin-top:16px;padding:0">
     <div style="padding:16px 16px 8px">
@@ -482,10 +483,11 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
   </div>
   <div class="card" id="drivers" style="margin-bottom:16px">
     <h3 style="margin-top:0">評分影響因素（多元迴歸分析）</h3>
-    <p class="sub" style="margin-top:2px">不只看哪裡要改善：同時找出哪些因素會拉高星等（優勢），哪些會拉低（問題），並用統計檢定確認不是巧合。新評論進來會自動重算。</p>
+    <p class="sub" style="margin-top:2px">不只看哪裡要改善：同時找出哪些因素會拉高星等（優勢），哪些會拉低（問題），並用統計檢定確認不是巧合。下方有各門市一覽，每家門市的頁面也有那家店自己的分析。新評論進來會自動重算。</p>
     <p id="drv-lead" style="font-size:15px;line-height:1.6;margin:6px 0 10px"></p>
     <div id="drv-chart" class="chart"></div>
     <div id="drv-cols" class="drv-cols"></div>
+    <div id="drv-stores"></div>
     <details style="margin-top:10px"><summary>看完整迴歸結果表</summary><div class="tablebox" style="margin-top:8px" id="drv-table"></div></details>
     <p class="foot" id="drv-method"></p>
     <div id="drv-body"></div>
@@ -2199,6 +2201,7 @@ function renderStoreDetail(key){
   // AI 建議（近兩年低分評論）
   const recentNeg={}; low.filter(r=>r.sent===-1 && (isRecent(r.date)||/^[12]年前$/.test(r.date))).forEach(r=>(r.topics||[]).forEach(t=>{ if(ACTIONS[t]) recentNeg[t]=(recentNeg[t]||0)+1; }));
   const top=Object.entries(recentNeg).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  renderStoreDrivers(key);
   renderStoreAdvice(key, low, (s.detail? '<p class="count">近兩年沒有需要處理的低分評論，請繼續保持。</p>' : '<p class="count">'+(mine.length? '目前收錄的 '+mine.length+' 則評論裡沒有需要處理的低分評論。' : '')+'評論陸續匯入後，AI 會依這家店的評論整理改善重點。</p>'));
   // 評論
   SD.filter='all'; SD.topic=''; SD.sort='low';
@@ -2888,7 +2891,8 @@ function drvModel(){
       const coefs=vars.map((v,j)=>{ const bb=beta[j+1], se=Math.sqrt(Math.max(V[j+1][j+1],0)), t=se? bb/se : 0, at=Math.abs(t);
         return {name:v.name, kind:v.kind, m:v.m, b:bb, se, t, lo:bb-1.96*se, hi:bb+1.96*se,
           sig: at>=2.576?'p<0.01': at>=1.96?'p<0.05': at>=1.645?'p<0.1':'不顯著', s: at>=1.96 }; }).sort((a,b)=>b.b-a.b);
-      res={n, p, plats:platCounts(rows).map(x=>x[0]), r2:1-sse/sst, intercept:beta[0], wMean:ybar, sampleMean:y.reduce((a,b)=>a+b,0)/n, popMean:H.reduce((s,v,i)=>s+v*(i+1),0)/totH, coefs};
+      res={n, p, plats:platCounts(rows).map(x=>x[0]), r2:1-sse/sst, intercept:beta[0], wMean:ybar, sampleMean:y.reduce((a,b)=>a+b,0)/n, popMean:H.reduce((s,v,i)=>s+v*(i+1),0)/totH, coefs,
+        vars, H, sigma2:sse/(n-p), bmap:Object.fromEntries(vars.map((v,j)=>[v.name,beta[j+1]]))};
     }
   }
   DRV_CACHE={key, res};
@@ -2932,6 +2936,7 @@ function renderDrivers(){
     `<div><h4 class="wk-h4">加分因素：要維持的優勢</h4>${pos.length?'<ul>'+pos.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的加分因素。</p>'}</div>`+
     `<div><h4 class="wk-h4">扣分因素：優先改善</h4>${neg.length?'<ul>'+neg.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的扣分因素。</p>'}</div>`+
     (flat.length? `<div style="grid-column:1/-1"><p class="count" style="margin:0">${flat.map(c=>'<b>'+esc(c.name)+'</b>（'+c.m+' 則）').join('、')} 影響接近 0：被稱讚和被抱怨的情況差不多，好壞互相抵消，代表各店表現不一，適合拿好的門市當標竿。</p></div>`:'');
+  renderDrvStores();
   $('#drv-table').innerHTML='<table><thead><tr><th>變數</th><th>類型</th><th class="num">提到則數</th><th class="num">係數（★）</th><th class="num">95% 信賴區間</th><th class="num">t 值</th><th>顯著性</th></tr></thead><tbody>'+
     m.coefs.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.kind}</td><td class="num">${c.m}</td><td class="num">${drvFmt(c.b)}</td><td class="num">${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}</td><td class="num">${c.t.toFixed(1)}</td><td>${c.sig}</td></tr>`).join('')+'</tbody></table>';
   $('#drv-method').innerHTML=`<b>方法：</b>多元迴歸（加權最小平方法）。依變數是星等（1～5），自變數是 ${m.coefs.filter(c=>c.kind==='主題').length} 個主題和 ${m.coefs.filter(c=>c.kind==='品項').length} 個品項系列「有沒有被提到」（0／1）。`+
@@ -2944,6 +2949,130 @@ function drvOverviewLine(){
   const m=drvModel(); if(!m){ el.innerHTML=''; return; }
   const pos=m.coefs.filter(c=>c.s&&c.b>0).slice(0,2), neg=m.coefs.filter(c=>c.s&&c.b<0).sort((a,b)=>a.b-b.b).slice(0,2);
   el.innerHTML='評分影響因素（迴歸）：'+(pos.length?'加分最多 '+pos.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+(neg.length?'；扣分最多 '+neg.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+'　<a href="javascript:void(0)" onclick="go(\'report\');setTimeout(()=>document.getElementById(\'drivers\').scrollIntoView({behavior:\'smooth\'}),60)">看分析 →</a>';
+}
+
+// ---------- 各門市的評分影響因素（部分合併迴歸） ----------
+// 每家店的評論只有 6～67 則，單獨跑迴歸太不穩定，所以用「部分合併」（收縮估計）：
+// 每個因素先以全台迴歸係數為起點，再用這家店自己的評論修正；這家店提到某因素的評論越多，結果越貼近這家店自己的資料。
+// 數學上是加權最小平方加上懲罰項 λ·Σ(β店 − β全台)²，λ = σ²／τ²，τ = 0.5★（假設各店和全台的差距大多在 ±0.5★ 內）。
+const DRV_TAU = 0.5;
+let DRV_STORE_CACHE = {key:'', map:{}};
+
+function drvStore(key){
+  const m=drvModel(); if(!m) return null;
+  if(DRV_STORE_CACHE.key!==DRV_CACHE.key) DRV_STORE_CACHE={key:DRV_CACHE.key, map:{}};
+  if(key in DRV_STORE_CACHE.map) return DRV_STORE_CACHE.map[key];
+  const rows=allReviews().filter(r=>r.store===key && r.rating>=1 && r.rating<=5);
+  let res=null;
+  if(rows.length>=5){
+    const st=storeOf(key), own=!!(st&&st.raw&&st.raw.h), h=own? st.raw.h : m.H;
+    const S=[1,2,3,4,5].map(k=>rows.filter(r=>r.rating===k).length);
+    const totH=h.reduce((a,b)=>a+b,0), n=rows.length;
+    let w=rows.map(r=>{ const i=r.rating-1; return S[i]&&totH? (h[i]/totH)/(S[i]/n) : 0; });
+    const mw=w.reduce((a,b)=>a+b,0)/n; w = mw>0? w.map(v=>v/mw) : rows.map(()=>1);
+    // 加權會讓少數評論的份量變大，改用有效樣本數（Kish）縮放，避免高估把握度
+    const sw2=w.reduce((a,b)=>a+b*b,0), neff=n*n/sw2; w=w.map(v=>v*neff/n);
+    const vars=m.vars.map(v=>({v, mk:rows.filter(r=>v.f(r)).length})).filter(o=>o.mk>=1);
+    const p=1+vars.length, lam=m.sigma2/(DRV_TAU*DRV_TAU);
+    const X=rows.map(r=>[1].concat(vars.map(o=>o.v.f(r)))), y=rows.map(r=>r.rating);
+    const A=Array.from({length:p},()=>Array(p).fill(0)), b=Array(p).fill(0);
+    for(let i=0;i<n;i++){ const xi=X[i]; for(let j=0;j<p;j++){ if(!xi[j]) continue; b[j]+=w[i]*y[i]; for(let k=0;k<p;k++) if(xi[k]) A[j][k]+=w[i]; } }
+    vars.forEach((o,j)=>{ A[j+1][j+1]+=lam; b[j+1]+=lam*m.bmap[o.v.name]; });
+    const Ai=drvInverse(A);
+    if(Ai){
+      const beta=Ai.map(r=>r.reduce((s,v,j)=>s+v*b[j],0));
+      const coefs=vars.map((o,j)=>{ const bb=beta[j+1], se=Math.sqrt(Math.max(m.sigma2*Ai[j+1][j+1],0)), t=se? bb/se : 0, at=Math.abs(t), ch=m.bmap[o.v.name];
+        return {name:o.v.name, kind:o.v.kind, m:o.mk, b:bb, se, lo:bb-1.96*se, hi:bb+1.96*se, chain:ch, d:bb-ch, own:o.mk/(o.mk+lam),
+          sig: o.mk<3? '提到少於 3 次，不判定' : at>=2.576?'p<0.01': at>=1.96?'p<0.05': at>=1.645?'p<0.1':'不顯著', s: o.mk>=3 && at>=1.96}; }).sort((a,b)=>b.b-a.b);
+      res={n, neff, lam, own, coefs, shown:coefs.filter(c=>c.m>=2)};
+    }
+  }
+  DRV_STORE_CACHE.map[key]=res;
+  return res;
+}
+
+// 判斷：主要問題／比全台嚴重／比全台輕微／優勢
+function drvTags(c){
+  const t=[];
+  if(c.b>=0.1) t.push(c.s? '優勢' : '小幅加分');
+  if(c.s && c.b<0) t.push('主要問題');
+  if(c.d<=-0.2) t.push(c.b<0? '比全台嚴重' : '加分比全台少');
+  if(c.d>=0.2) t.push(c.chain<0? '比全台輕微' : '比全台加分多');
+  return t;
+}
+const drvGood = c => !(c.s && c.b<0) && (c.b>=0.1 || c.d>=0.2);
+const drvBad = c => (c.s && c.b<0) || (c.b<0 && c.d<=-0.2);
+
+function drvStoreChart(cs){
+  const rowH=28, top=30, left=118, right=150, W=780, plotW=W-left-right, Hh=top+cs.length*rowH+34;
+  let lo=Math.min(0,...cs.map(c=>Math.min(c.lo,c.chain))), hi=Math.max(0,...cs.map(c=>Math.max(c.hi,c.chain)));
+  lo=Math.floor(lo*2)/2; hi=Math.ceil(hi*2)/2; if(hi-lo<1) hi=lo+1;
+  const xs=v=>left+(v-lo)/(hi-lo)*plotW;
+  const step=(hi-lo)>3?1:0.5, ticks=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step) ticks.push(+v.toFixed(2));
+  const col=c=> !c.s ? 'var(--ink-3)' : c.b>0 ? 'var(--good)' : 'var(--crit)';
+  let g=ticks.map(v=>`<line x1="${xs(v)}" x2="${xs(v)}" y1="${top-6}" y2="${top+cs.length*rowH}" style="stroke:${v===0?'var(--axis)':'var(--grid)'};stroke-width:${v===0?1.5:1}"/><text x="${xs(v)}" y="${top+cs.length*rowH+16}" text-anchor="middle" style="fill:var(--ink-2);font-size:11px">${v>0?'+':''}${v}</text>`).join('');
+  g+=`<text x="${xs(0)+6}" y="${top-12}" style="fill:var(--good-ink);font-size:11.5px;font-weight:700">→ 加分</text><text x="${xs(0)-6}" y="${top-12}" text-anchor="end" style="fill:var(--crit-ink);font-size:11.5px;font-weight:700">扣分 ←</text>`;
+  g+=`<text x="${W-right+12}" y="${top-12}" style="fill:var(--ink-2);font-size:11px">這家店（全台）</text>`;
+  cs.forEach((c,i)=>{ const y=top+i*rowH+rowH/2, x=xs(c.b), x1=xs(Math.max(lo,c.lo)), x2=xs(Math.min(hi,c.hi)), xc=xs(c.chain);
+    const tipHtml=`<b>${esc(c.name)}</b>這家店 ${c.m} 則提到<br>這家店：${drvFmt(c.b)}（95% 信賴區間 ${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}，${c.sig}）<br>全台：${drvFmt(c.chain)}<br>這家店資料占 ${Math.round(c.own*100)}%，其餘參考全台`;
+    g+=`<g data-tip="${esc(tipHtml)}" style="cursor:default">`+
+      `<rect x="0" y="${y-rowH/2}" width="${W}" height="${rowH}" style="fill:transparent"/>`+
+      `<text x="${left-10}" y="${y+4}" text-anchor="end" style="fill:var(--ink);font-size:12.5px;${c.s?'font-weight:700':''}">${esc(c.name)}</text>`+
+      `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" style="stroke:${col(c)};stroke-width:2;stroke-linecap:round"/>`+
+      `<path d="M${xc} ${y-6} L${xc+5} ${y} L${xc} ${y+6} L${xc-5} ${y} Z" style="fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5"/>`+
+      `<circle cx="${x}" cy="${y}" r="5.5" style="fill:${col(c)};stroke:var(--surface);stroke-width:2"/>`+
+      `<text x="${W-right+12}" y="${y+4}" style="fill:var(--ink);font-size:12px;${c.s?'font-weight:700':''}">${drvFmt(c.b)}<tspan style="fill:var(--ink-2);font-weight:400">（${drvFmt(c.chain)}）</tspan></text></g>`; });
+  g+=`<text x="${left+plotW/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--ink-2);font-size:11.5px">對星等的影響（顆星）　● 這家店（線＝95% 信賴區間）　◇ 全台</text>`;
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="這家店各因素對星等的影響，和全台比較" style="max-width:${W}px;display:block">${g}</svg>`;
+}
+
+function renderStoreDrivers(key){
+  const box=$('#sd-drv'); if(!box) return;
+  const r=drvStore(key);
+  if(!r || r.shown.length<1){
+    const n=allReviews().filter(x=>x.store===key && x.rating>=1).length;
+    box.innerHTML=`<p class="count">這家店目前有星等的評論 ${n} 則${n>=5?'，但沒有因素被提到 2 次以上':''}，還不夠做迴歸分析；評論累積後會自動計算。全台的結果可以先看<a href="javascript:void(0)" onclick="go('report');setTimeout(()=>document.getElementById('drivers').scrollIntoView({behavior:'smooth'}),60)">「AI 改善報告」的評分影響因素</a>。</p>`;
+    return;
+  }
+  const cs=r.shown, neg=cs.filter(c=>c.s&&c.b<0).sort((a,b)=>a.b-b.b), pos=cs.filter(c=>c.b>=0.1).sort((a,b)=>(b.s-a.s)||(b.b-a.b));
+  const worse=cs.filter(c=>c.b<0&&c.d<=-0.2).sort((a,b)=>a.d-b.d), better=cs.filter(c=>c.d>=0.2).sort((a,b)=>b.d-a.d);
+  let lead=`這家店 ${r.n} 則有星等的評論中，`;
+  lead+= neg[0]? `拉低星等最多的是<b>「${esc(neg[0].name)}」</b>，提到時平均 <b>${drvFmt(neg[0].b)}</b>（全台 ${drvFmt(neg[0].chain)}）；` : '沒有統計上顯著拉低星等的因素；';
+  lead+= pos[0]? `<b>「${esc(pos[0].name)}」</b>${drvFmt(pos[0].b)} 是這家店的加分項目。` : '目前沒有明顯的加分項目。';
+  const cmp=[];
+  if(worse[0]) cmp.push(`「${esc(worse[0].name)}」在這家店扣得比全台多 ${Math.abs(worse[0].d).toFixed(2)}★`);
+  if(better[0]) cmp.push(`「${esc(better[0].name)}」${better[0].chain<0?'在這家店扣得比全台少':'在這家店加分比全台多'} ${better[0].d.toFixed(2)}★`);
+  if(cmp.length) lead+=' 和全台相比，'+cmp.join('；')+'。';
+  const li=c=>`<li><b>${esc(c.name)}</b>（${c.m} 則）：這家店 <b>${drvFmt(c.b)}</b>，全台 ${drvFmt(c.chain)}　<span class="count">${drvTags(c).join('・')}</span></li>`;
+  const good=cs.filter(drvGood).sort((a,b)=>(b.s-a.s)||((b.b+b.d)-(a.b+a.d))).slice(0,5), bad=cs.filter(drvBad).sort((a,b)=>(b.s-a.s)||((a.b+a.d)-(b.b+b.d))).slice(0,5);
+  box.innerHTML=
+    `<p style="font-size:15px;line-height:1.6;margin:2px 0 10px">${lead}</p>`+
+    (r.n<15? `<div class="alert info" style="margin:0 0 10px">這家店有星等的評論只有 ${r.n} 則，結果大部分參考全台模型；評論累積越多，越能反映這家店自己的情況。</div>` : '')+
+    `<div class="chart">${drvStoreChart(cs)}</div>`+
+    `<p class="src-line"><span style="color:var(--good-ink)">●</span> 顯著加分　<span style="color:var(--crit-ink)">●</span> 顯著扣分　<span style="color:var(--ink-3)">●</span> 未達顯著　◇ 全台的影響（拿來比較）</p>`+
+    `<div class="drv-cols"><div><h4 class="wk-h4">這家店的優勢</h4>${good.length?'<ul>'+good.map(li).join('')+'</ul>':'<p class="count">目前沒有比全台突出的加分項目。</p>'}</div>`+
+    `<div><h4 class="wk-h4">這家店要優先改善</h4>${bad.length?'<ul>'+bad.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的扣分因素，也沒有比全台嚴重的問題。</p>'}</div></div>`+
+    `<details style="margin-top:10px"><summary>看完整數字</summary><div class="tablebox" style="margin-top:8px"><table><thead><tr><th>因素</th><th class="num">這家店提到</th><th class="num">這家店影響</th><th class="num">95% 信賴區間</th><th class="num">全台影響</th><th class="num">差異</th><th>顯著性</th></tr></thead><tbody>`+
+    r.coefs.map(c=>`<tr><td>${esc(c.name)}</td><td class="num">${c.m}</td><td class="num">${drvFmt(c.b)}</td><td class="num">${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}</td><td class="num">${drvFmt(c.chain)}</td><td class="num">${c.d>=0?'+':'−'}${Math.abs(c.d).toFixed(2)}</td><td>${c.sig}</td></tr>`).join('')+`</tbody></table></div></details>`+
+    `<p class="foot"><b>方法：</b>部分合併迴歸（收縮估計）。每家店的評論不多，單獨跑迴歸不穩定，所以每個因素先以全台迴歸結果為起點，再用這家店 ${r.n} 則有星等的評論修正；這家店提到某因素越多次，結果越貼近這家店自己的資料（例如提到 ${Math.max(...cs.map(c=>c.m))} 次的因素，約 ${Math.round(Math.max(...cs.map(c=>c.own))*100)}% 來自這家店）。星等依${r.own?'這家店':'全台'}的 Google 實際星等分布加權，並以有效樣本數（約 ${Math.round(r.neff)} 則）計算信賴區間。圖上只列這家店提到 2 次以上的因素，提到少於 3 次的不判定顯著。結果是統計上的關聯，不能直接證明因果。</p>`;
+  bindTips(box);
+}
+
+// 報告頁：各門市一覽
+function renderDrvStores(){
+  const el=$('#drv-stores'); if(!el) return;
+  const m=drvModel(); if(!m){ el.innerHTML=''; return; }
+  const rows=Object.keys(STORE_META).map(k=>({k, r:drvStore(k)})).filter(o=>o.r&&o.r.shown.length).sort((a,b)=>b.r.n-a.r.n);
+  const cell=c=> c? `<b>${esc(c.name)}</b> ${drvFmt(c.b)}` : '<span class="count">—</span>';
+  el.innerHTML=`<h4 class="wk-h4" style="margin-top:14px">各門市的評分影響因素（${rows.length} 家）</h4>`+
+    `<p class="count" style="margin:2px 0 6px">每家店用自己的評論、以全台結果為基準修正後的結果。點門市名稱可看完整分析。</p>`+
+    `<div class="tablebox" style="max-height:420px;overflow:auto"><table><thead><tr><th>門市</th><th class="num">有星等評論</th><th>最大扣分因素</th><th>最大加分因素</th><th>比全台嚴重</th><th>比全台好</th></tr></thead><tbody>`+
+    rows.map(({k,r})=>{ const cs=r.shown, neg=cs.filter(c=>c.b<0).sort((a,b)=>a.b-b.b)[0], pos=cs.filter(c=>c.b>0).sort((a,b)=>b.b-a.b)[0],
+        worse=cs.filter(c=>c.b<0&&c.d<=-0.2).sort((a,b)=>a.d-b.d)[0], better=cs.filter(c=>c.d>=0.2).sort((a,b)=>b.d-a.d)[0];
+      return `<tr><td><a href="#store-${STORE_META[k].code}">${esc(disp(k))}</a></td><td class="num">${r.n}</td><td>${cell(neg)}</td><td>${cell(pos)}</td>`+
+        `<td>${worse? esc(worse.name)+' <span class="count">多扣 '+Math.abs(worse.d).toFixed(2)+'★</span>' : '<span class="count">—</span>'}</td>`+
+        `<td>${better? esc(better.name)+' <span class="count">'+(better.chain<0?'少扣 ':'多加 ')+better.d.toFixed(2)+'★</span>' : '<span class="count">—</span>'}</td></tr>`; }).join('')+
+    `</tbody></table></div>`;
 }
 
 // ---------- 門市 AI 分析與建議（Gemini 依單一門市自己的評論撰寫，存在雲端「門市建議」工作表） ----------
