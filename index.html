@@ -3054,7 +3054,7 @@ function renderStoreDrivers(key){
     `<div><h4 class="wk-h4">這家店要優先改善</h4>${bad.length?'<ul>'+bad.map(li).join('')+'</ul>':'<p class="count">目前沒有顯著的扣分因素，也沒有比全台嚴重的問題。</p>'}</div></div>`+
     `<details style="margin-top:10px"><summary>看完整數字</summary><div class="tablebox" style="margin-top:8px"><table><thead><tr><th>因素</th><th class="num">這家店提到</th><th class="num">這家店影響</th><th class="num">95% 信賴區間</th><th class="num">全台影響</th><th class="num">差異</th><th>顯著性</th></tr></thead><tbody>`+
     r.coefs.map(c=>`<tr><td>${esc(c.name)}</td><td class="num">${c.m}</td><td class="num">${drvFmt(c.b)}</td><td class="num">${c.lo.toFixed(2)} ～ ${c.hi.toFixed(2)}</td><td class="num">${drvFmt(c.chain)}</td><td class="num">${c.d>=0?'+':'−'}${Math.abs(c.d).toFixed(2)}</td><td>${c.sig}</td></tr>`).join('')+`</tbody></table></div></details>`+
-    `<p class="foot"><b>方法：</b>部分合併迴歸（收縮估計）。每家店的評論不多，單獨跑迴歸不穩定，所以每個因素先以全台迴歸結果為起點，再用這家店 ${r.n} 則有星等的評論修正；這家店提到某因素越多次，結果越貼近這家店自己的資料（例如提到 ${Math.max(...cs.map(c=>c.m))} 次的因素，約 ${Math.round(Math.max(...cs.map(c=>c.own))*100)}% 來自這家店）。星等依${r.own?'這家店':'全台'}的 Google 實際星等分布加權，並以有效樣本數（約 ${Math.round(r.neff)} 則）計算信賴區間。圖上只列這家店提到 2 次以上的因素，提到少於 3 次的不判定顯著。結果是統計上的關聯，不能直接證明因果。</p>`;
+    `<p class="foot"><b>方法：</b>部分合併迴歸（收縮估計）。每家店的評論不多，單獨跑迴歸不穩定，所以每個因素先以全台迴歸結果為起點，再用這家店 ${r.n} 則有星等的評論修正；這家店提到某因素越多次，結果越貼近這家店自己的資料（例如提到 ${Math.max(...cs.map(c=>c.m))} 次的因素，約 ${Math.round(Math.max(...cs.map(c=>c.own))*100)}% 來自這家店）。星等依${r.own?'這家店':'全台'}的 Google 實際星等分布加權，並以有效樣本數（約 ${Math.round(r.neff)} 則）計算信賴區間。圖上只列這家店提到 2 次以上的因素，提到少於 3 次的不判定顯著。「提到」包含稱讚和抱怨，像服務態度這類好評、負評都常提到的主題，影響會互相抵消而接近 0，要搭配上面的「顧客抱怨什麼／稱讚什麼」一起看。結果是統計上的關聯，不能直接證明因果。</p>`;
   bindTips(box);
 }
 
