@@ -191,6 +191,20 @@ code{font-family:ui-monospace,monospace;font-size:13px;background:var(--surface-
 .drv-cols ul{margin:4px 0 0;padding-left:18px;line-height:1.7}
 @media (max-width:700px){.drv-cols{grid-template-columns:1fr}}
 
+.adv{display:grid;grid-template-columns:80px 1fr;gap:6px 12px;margin:10px 0 2px;font-size:14px;line-height:1.6}
+.adv dt{color:var(--ink-2);font-weight:700;font-size:13px;padding-top:1px}
+.adv dd{margin:0}
+.adv dd ul{margin:0;padding-left:18px}
+.adv-ov{font-size:15px;line-height:1.6;margin:0 0 10px;padding:10px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:6px}
+.sug.good{background:var(--surface)}
+.sug.good ul{font-size:14px;line-height:1.6}
+.adv-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.rel-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.noise-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 10px}
+#rv-chips{margin:0 0 10px}
+.ot-go{display:block;margin-top:6px;font-size:12.5px;color:var(--accent);font-weight:700}
+@media (max-width:600px){.adv{grid-template-columns:1fr}.adv dt{padding-top:6px}}
+
 /* ---- v2 additions ---- */
 .scard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .scard{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--good);transition:transform .12s, box-shadow .12s}
@@ -344,7 +358,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     <div class="card"><h3>顧客抱怨什麼（低分評論）</h3><div class="chart" id="sd-neg"></div></div>
     <div class="card"><h3>顧客稱讚什麼（4–5★ 評論）</h3><div class="chart" id="sd-pos"></div></div>
   </div>
-  <div class="card" style="margin-top:16px"><h3>AI 建議：這家店優先改善</h3><div id="sd-ai"></div></div>
+  <div class="card" style="margin-top:16px"><h3>AI 分析與建議：這家店</h3><div id="sd-ai"></div></div>
   <div class="card" style="margin-top:16px;padding:0">
     <div style="padding:16px 16px 8px">
       <h3 id="sd-reviews-h">這家店的評論</h3>
@@ -383,11 +397,13 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <!-- 評論資料庫 -->
 <section class="view" id="v-reviews">
   <h2>評論資料庫</h2>
-  <p class="sub">每則評論都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。Google 地圖與其他平台分開列出，用下方按鈕切換。</p>
-  <div class="seg no-print" id="rv-src" role="group" aria-label="評論來源"><button data-src="google" class="on">Google 地圖</button><button data-src="other">其他平台</button><button data-src="">全部來源</button><button data-src="noise" id="rv-noise-btn">無關／待確認</button></div>
+  <p class="sub">所有平台的評論都在這裡，每則都標記了情緒與主題。重點摘要為改寫內容（不複製原文、不存評論者姓名），點「原文」可回到來源查看。</p>
+  <div class="seg no-print" id="rv-src" role="group" aria-label="評論來源"><button data-src="" class="on">全部來源</button><button data-src="google">Google 地圖</button><button data-src="other">其他平台</button></div>
+  <div class="chips no-print" id="rv-chips" aria-label="平台"></div>
+  <div id="rv-noise"></div>
   <div class="filters no-print">
     <input type="search" id="rv-q" placeholder="搜尋關鍵字，例如：冰塊、珍珠、態度">
-    <select id="rv-plat"></select>
+    <select id="rv-plat" style="display:none" aria-hidden="true"></select>
     <select id="rv-store"><option value="">全部門市</option></select>
     <select id="rv-star"><option value="">全部星等</option><option value="low">1–2★</option><option value="1">1★</option><option value="2">2★</option><option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select>
     <select id="rv-sent"><option value="">全部情緒</option><option value="1">正面</option><option value="0">中立</option><option value="-1">負面</option></select>
@@ -402,19 +418,9 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 <!-- 其他平台 -->
 <section class="view" id="v-other">
   <h2>其他平台評論</h2>
-  <p class="sub">Google 地圖以外的評論集中在這裡：店內 QR 意見表、Dcard、Threads、PTT、Instagram、部落格、外送平台（foodpanda）等，和 Google 評論分開統計。社群貼文多半沒有星等，正負面由 AI 判斷。</p>
+  <p class="sub">Google 地圖以外各平台的統計：店內 QR 意見表、Dcard、Threads、PTT、Instagram、部落格、外送平台（foodpanda）等，和 Google 評論分開計算。點任一張小卡，會到「評論資料庫」看那個平台的評論。社群貼文多半沒有星等，正負面由 AI 判斷。</p>
   <div class="minis" id="ot-cards"></div>
-  <div class="filters no-print">
-    <input type="search" id="ot-q" placeholder="搜尋關鍵字，例如：甜、芋泥、外送">
-    <select id="ot-plat"></select>
-    <select id="ot-store"></select>
-    <select id="ot-topic"></select>
-    <select id="ot-sent"><option value="">全部情緒</option><option value="1">正面</option><option value="0">中立</option><option value="-1">負面</option></select>
-    <select id="ot-time"><option value="">全部時間</option><option value="12">近 12 個月</option></select>
-    <button class="btn" id="ot-export">匯出 CSV</button>
-  </div>
-  <p class="count" id="ot-count"></p>
-  <div class="card" style="padding:0" id="ot-list"></div>
+  <p class="src-line" id="ot-note"></p>
   <p class="foot" style="margin-top:10px">怎麼加入新的其他平台評論：顧客掃店內 QR 碼填意見表會自動進來；在 Dcard、Threads、IG、外送平台看到的評論，可到「匯入・AI 分析」貼上（平台欄寫 Dcard、Threads 等），或請 Claude 每週代為搜尋匯入。</p>
 </section>
 
@@ -503,6 +509,12 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px}
     </div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="cl-connect">連線並同步</button><button class="btn" id="cl-now">立即同步</button><button class="btn" id="cl-off">中斷連線</button><label class="count"><input type="checkbox" id="cl-push" checked> 這頁匯入的評論也上傳到雲端</label></div>
     <div class="msg" id="cl-msg"></div>
+  </div>
+  <div class="card no-print" id="adv-card" style="margin-bottom:16px">
+    <h3>🧠 門市 AI 分析</h3>
+    <p class="count">Gemini 會分別讀每一家門市自己的評論，寫出「依據 → 原因分析 → 建議做法 → 追蹤指標」，每家店的內容都不同。結果存在雲端試算表的「門市建議」工作表，打開任何門市頁都看得到。需要管理密碼。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="adv-missing">只更新有新評論的門市</button><button class="btn" id="adv-all">全部門市重新分析</button></div>
+    <div class="msg" id="adv-all-msg"></div>
   </div>
   <div class="grid g2">
     <div class="card">
@@ -2023,6 +2035,7 @@ function rvCard(r, opt={}){
     <div class="top">${isNoise(r)?`<span class="badge bn">${(r.topics||[]).includes('無關留言')?'無關留言':'待人工確認'}・不列入統計</span>`:''}${badge}${isUrgent(r)?'<span class="badge b1">⚠ 食安／衛生</span>':''}<span class="plat">${esc(r.plat)}</span>${opt.showStore!==false?(STORE_META[r.store]?`<a href="#store-${STORE_META[r.store].code}">${esc(disp(r.store))}</a>`:`<span>${esc(r.store)}</span>`):''}<span>${esc(r.date)}</span>${stars(r.rating)}<span class="pill ${r.sent===1?'pos':r.sent===-1?'neg':'neu'}">${SENT[String(r.sent)]}</span>${r.rep?'<span class="pill">店家已回覆</span>':''}${r.src==='import'?'<span class="pill">匯入・'+esc(r.engine||'')+'</span>':''}${r.src==='cloud'?'<span class="pill">☁ 雲端・'+esc(r.engine||'')+'</span>':''}</div>
     <div class="side">${act?`<select class="st st-${st}" data-id="${esc(r.id)}" aria-label="處理狀態">${Object.entries(ST_LABEL).map(([k,v])=>`<option value="${k}" ${k===st?'selected':''}>${v}</option>`).join('')}</select>`:''}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" class="count">原文 ↗</a>`:''}</div>
     <div class="sum">${esc(r.sum)}${isNoise(r)&&r.text?`<span class="count">　原文：「${esc(String(r.text).slice(0,80))}」</span>`:''}</div>
+    ${isNoise(r)&&r.src==='cloud'?`<div class="rel-act" style="grid-column:1/-1"><button class="btn sm" data-rel="1" data-id="${esc(r.id.slice(1))}">算有效評論</button>${(r.topics||[]).includes('待人工確認')?`<button class="btn sm" data-rel="0" data-id="${esc(r.id.slice(1))}">確認無關</button>`:''}<span class="count rel-msg"></span></div>`:''}
     ${r.suggestion?`<div class="ev" style="grid-column:1/-1">💡 建議：${esc(r.suggestion)}</div>`:''}
     <div class="tags">${(r.topics||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join('')}${(r.drinks||[]).map(d=>`<span class="pill">🥤 ${esc(d)}</span>`).join('')}</div>
   </div>`;
@@ -2036,7 +2049,7 @@ const inTodo = r => actionable(r) && (r.plat==='Google 地圖' || r.src==='impor
 const isGoogle = r => /Google/.test(r.plat||'');
 const isOtherPlat = r => !isGoogle(r);
 const bySrc = src => r => !src || (src==='noise'? isNoise(r) : src==='google'? isGoogle(r) : isOtherPlat(r));
-function showNoise(){ RV_SRC='noise'; go('reviews'); fillReviewFilters(); renderReviews(); }
+function showNoise(){ RV_SRC='noise'; go('reviews'); $('#rv-plat').value=''; fillReviewFilters(); renderReviews(); }
 function platCounts(list){ const m={}; list.forEach(r=>{ const k=r.plat||'其他'; m[k]=(m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); }
 function srcLine(list){ const g=list.filter(isGoogle).length, o=list.filter(isOtherPlat); const pc=platCounts(o);
   return `<b>Google 地圖</b> ${nf(g)} 則｜<a href="#other"><b>其他平台</b> ${nf(o.length)} 則</a>`+(pc.length? '（'+pc.map(([k,n])=>esc(k)+' '+n).join('、')+'）' : ''); }
@@ -2186,8 +2199,7 @@ function renderStoreDetail(key){
   // AI 建議（近兩年低分評論）
   const recentNeg={}; low.filter(r=>r.sent===-1 && (isRecent(r.date)||/^[12]年前$/.test(r.date))).forEach(r=>(r.topics||[]).forEach(t=>{ if(ACTIONS[t]) recentNeg[t]=(recentNeg[t]||0)+1; }));
   const top=Object.entries(recentNeg).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  $('#sd-ai').innerHTML = top.length? top.map(([t,c],i)=>`<div class="sug"><div class="sug-h"><span class="prio ${i===0?'p1':'p2'}">${i===0?'優先':'其次'}</span><b>${esc(t)}</b><a href="#" class="count" data-topic="${esc(t)}">近兩年 ${c} 則低分評論 →</a></div><ul>${ACTIONS[t].map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`).join('') : (s.detail? '<p class="count">近兩年沒有需要處理的低分評論，請繼續保持。</p>' : '<p class="count">'+(mine.length? '目前收錄的 '+mine.length+' 則評論裡沒有需要處理的低分評論。' : '')+'評論陸續匯入後，AI 會依低分評論的主題自動列出這家店的改善重點。</p>');
-  $('#sd-ai').querySelectorAll('[data-topic]').forEach(a=>a.onclick=e=>{ e.preventDefault(); SD.topic=a.dataset.topic; SD.filter='low'; $('#sd-topic').value=SD.topic; syncChips(); renderStoreReviews(); $('#sd-reviews-h').scrollIntoView({behavior:'smooth'}); });
+  renderStoreAdvice(key, low, (s.detail? '<p class="count">近兩年沒有需要處理的低分評論，請繼續保持。</p>' : '<p class="count">'+(mine.length? '目前收錄的 '+mine.length+' 則評論裡沒有需要處理的低分評論。' : '')+'評論陸續匯入後，AI 會依這家店的評論整理改善重點。</p>'));
   // 評論
   SD.filter='all'; SD.topic=''; SD.sort='low';
   const tset=new Set(); mine.forEach(r=>(r.topics||[]).forEach(t=>tset.add(t)));
@@ -2236,35 +2248,69 @@ function renderTodo(){
 }
 
 // ---------- 評論資料庫 ----------
-let RV_SRC='google';
+let RV_SRC='';   // '' 全部來源｜google｜other｜noise（無關／待確認，處理用）
+const storeOrder=(a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]);
 function fillReviewFilters(){
   const all=allReviewsAll();
-  const plats=[...new Set(all.filter(bySrc(RV_SRC)).map(r=>r.plat))];
+  const base=RV_SRC==='noise'? all.filter(isNoise) : all.filter(r=>!isNoise(r)).filter(bySrc(RV_SRC));
+  const plats=platCounts(base);
   const curP=$('#rv-plat').value;
-  const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
-  $('#rv-plat').innerHTML='<option value="">'+(RV_SRC==='google'?'Google 地圖':RV_SRC==='other'?'其他平台（全部）':'全部平台')+'</option>'+(RV_SRC==='google'?'':plats.map(p=>`<option>${esc(p)}</option>`).join(''));
-  const nN=all.filter(isNoise).length; if($('#rv-noise-btn')) $('#rv-noise-btn').textContent='無關／待確認 '+nN;
-  $('#rv-plat').value=plats.includes(curP)?curP:'';
-  fillOtherFilters();
+  $('#rv-plat').innerHTML='<option value="">全部平台</option>'+plats.map(([p])=>`<option>${esc(p)}</option>`).join('');
+  $('#rv-plat').value=plats.some(([p])=>p===curP)?curP:'';
+  // 平台小標籤：全部來源／其他平台時才顯示
+  const chips=$('#rv-chips');
+  if(chips){
+    if(RV_SRC==='google'||RV_SRC==='noise'||plats.length<2){ chips.innerHTML=''; }
+    else { chips.innerHTML=`<button data-p="" aria-pressed="${!$('#rv-plat').value}">${RV_SRC==='other'?'全部其他平台':'全部平台'} <em>${base.length}</em></button>`+plats.map(([p,n])=>`<button data-p="${esc(p)}" aria-pressed="${$('#rv-plat').value===p}">${esc(p)} <em>${n}</em></button>`).join('');
+      chips.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{ $('#rv-plat').value=bt.dataset.p; fillReviewFilters(); renderReviews(); }); }
+  }
+  const stores=[...new Set(all.map(r=>r.store))].sort(storeOrder);
   const cur=$('#rv-store').value;
   $('#rv-store').innerHTML='<option value="">全部門市</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
   $('#rv-store').value=cur;
   const curT=$('#rv-topic').value;
-  $('#rv-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('')+NOISE_TOPICS.map(t=>`<option>${t}</option>`).join('');
+  $('#rv-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.map(t=>`<option>${t}</option>`).join('');
   $('#rv-topic').value=curT;
 }
 function filteredReviews(){
   const q=$('#rv-q').value.trim(), p=$('#rv-plat').value, s=$('#rv-store').value, se=$('#rv-sent').value, t=$('#rv-topic').value, tm=$('#rv-time').value, star=$('#rv-star').value;
-  return allReviewsAll().filter(bySrc(RV_SRC)).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!t||(t==='__noise'? isNoise(r) : (r.topics||[]).includes(t)))&&(!tm||isRecent(r.date))&&(!star||(star==='low'? (r.rating!=null&&r.rating<=2) : String(r.rating)===star))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')).includes(q)))
-    .sort((a,b)=>sortKey(b.date)-sortKey(a.date));
+  const base = RV_SRC==='noise'? allReviewsAll().filter(isNoise) : allReviews().filter(bySrc(RV_SRC));   // 一般列表不含無關／待確認
+  return base.filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(se===''||String(r.sent)===se)&&(!t||(r.topics||[]).includes(t))&&(!tm||isRecent(r.date))&&(!star||(star==='low'? (r.rating!=null&&r.rating<=2) : String(r.rating)===star))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')).includes(q)))
+    .sort((a,b)=>sortKey(b.date)-sortKey(a.date) || String(b.created||'').localeCompare(String(a.created||'')));
+}
+function noiseBanner(){
+  const nz=allReviewsAll().filter(isNoise), chk=nz.filter(r=>(r.topics||[]).includes('待人工確認')).length;
+  const el=$('#rv-noise'); if(!el) return;
+  if(RV_SRC==='noise'){
+    el.innerHTML=`<div class="alert info noise-bar"><div><b>無關／待確認的留言（不列入任何統計）</b><br>「待人工確認」請看原文判斷：和門市有關就按「算有效評論」，AI 會重新分析並放回一般列表；無關就按「確認無關」。${CL.tokenOk?'':'<br>要處理需要先在「匯入・AI 分析」輸入管理密碼。'}</div><button class="btn sm" id="rv-noise-back">← 回到全部評論</button></div>`;
+    $('#rv-noise-back').onclick=()=>{ RV_SRC=''; fillReviewFilters(); renderReviews(); };
+  } else el.innerHTML = nz.length? `<div class="alert info noise-bar"><div>另有 <b>${nz.length}</b> 則留言被 AI 判為無關或看不出是否和門市有關（${chk? '<b>待確認 '+chk+' 則</b>、':''}無關 ${nz.length-chk} 則），沒有放在下面的列表，也不列入統計。</div><button class="btn sm" onclick="showNoise()">查看並處理</button></div>` : '';
 }
 function renderReviews(){
   const list=filteredReviews();
   const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
   document.querySelectorAll('#rv-src button').forEach(b=>b.classList.toggle('on', b.dataset.src===RV_SRC));
-  $('#rv-count').textContent=(RV_SRC==='noise'?'無關留言／待人工確認（不列入任何統計）：':RV_SRC==='google'?'Google 地圖：':RV_SRC==='other'?'其他平台：':'全部來源：')+`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(RV_SRC!=='noise' && list.some(isNoise)? `；其中 ${list.filter(isNoise).length} 筆是無關留言或待人工確認，不列入統計` : '')+(RV_SRC==='google'? '。店內 QR 意見表與其他平台的評論請按「其他平台」。' : '');
-  $('#rv-list').innerHTML = list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">沒有符合條件的評論。</p>';
+  $('#rv-src').style.display = RV_SRC==='noise'? 'none' : '';
+  noiseBanner();
+  $('#rv-count').textContent=(RV_SRC==='noise'?'無關／待確認：':RV_SRC==='google'?'Google 地圖：':RV_SRC==='other'?'其他平台：':'全部來源：')+`共 ${list.length} 筆`+(RV_SRC==='noise'? '' : `（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`);
+  $('#rv-list').innerHTML = list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">'+(RV_SRC==='noise'?'目前沒有無關或待確認的留言。':'沒有符合條件的評論。')+'</p>';
   bindStatus($('#rv-list'));
+  bindRelevance($('#rv-list'));
+}
+// 無關／待確認：管理者按「算有效評論」或「確認無關」，寫回雲端
+function bindRelevance(root){
+  root.querySelectorAll('[data-rel]').forEach(bt=>bt.onclick=async()=>{
+    const id=bt.dataset.id, ok=bt.dataset.rel==='1', box=bt.closest('.rel-act');
+    if(!CL.tokenOk){ box.querySelector('.rel-msg').textContent='需要管理密碼：請先到「匯入・AI 分析」輸入管理密碼並連線。'; return; }
+    box.querySelectorAll('button').forEach(b=>b.disabled=true);
+    box.querySelector('.rel-msg').textContent= ok? '處理中：AI 正在重新分析這則留言…' : '處理中…';
+    try{
+      const j=await clPost({action:'relevance', id, relevant:ok});
+      if(!j.ok) throw new Error(j.error||'失敗');
+      await cloudSync();
+      box.querySelector('.rel-msg') && (box.querySelector('.rel-msg').textContent='已更新。');
+    }catch(e){ box.querySelector('.rel-msg').textContent='沒有成功：'+e.message; box.querySelectorAll('button').forEach(b=>b.disabled=false); }
+  });
 }
 function exportReviews(list, name){
   const head=['平台','門市','日期','星等','情緒','主題','品項','重點摘要','建議','處理狀態','來源'];
@@ -2272,41 +2318,18 @@ function exportReviews(list, name){
   download(name, lines.join('\n'));
 }
 
-// ---------- 其他平台 ----------
-let OT_PLAT='';
-function fillOtherFilters(){
-  if(!$('#ot-plat')) return;
-  const all=allReviewsAll().filter(isOtherPlat);
-  const plats=platCounts(all).map(x=>x[0]);
-  const ct=$('#ot-topic').value;
-  $('#ot-topic').innerHTML='<option value="">全部主題</option>'+TOPICS.concat(NOISE_TOPICS).map(t=>`<option>${t}</option>`).join('');
-  $('#ot-topic').value=ct;
-  const stores=[...new Set(all.map(r=>r.store))].sort((a,b)=>(Object.keys(STORE_META).indexOf(a)+999*!STORE_META[a])-(Object.keys(STORE_META).indexOf(b)+999*!STORE_META[b]));
-  const cs=$('#ot-store').value;
-  $('#ot-plat').innerHTML='<option value="">全部其他平台</option>'+plats.map(p=>`<option>${esc(p)}</option>`).join('');
-  $('#ot-plat').value=plats.includes(OT_PLAT)?OT_PLAT:'';
-  $('#ot-store').innerHTML='<option value="">全部門市／地區</option>'+stores.map(s=>`<option value="${esc(s)}">${esc(disp(s))}</option>`).join('');
-  $('#ot-store').value=stores.includes(cs)?cs:'';
-}
-function otherList(){
-  const q=$('#ot-q').value.trim(), p=$('#ot-plat').value, s=$('#ot-store').value, se=$('#ot-sent').value, tm=$('#ot-time').value, tp=$('#ot-topic').value;
-  return allReviewsAll().filter(isOtherPlat).filter(r=>(!p||r.plat===p)&&(!s||r.store===s)&&(!tp||(r.topics||[]).includes(tp))&&(se===''||String(r.sent)===se)&&(!tm||isRecent(r.date))&&(!q||(r.sum+(r.drinks||[]).join()+(r.topics||[]).join()+r.store+(r.text||'')+r.plat).includes(q)))
-    .sort((a,b)=>sortKey(b.date)-sortKey(a.date) || String(b.created||'').localeCompare(String(a.created||'')));
-}
+// ---------- 其他平台（各平台統計小卡；評論本身都在評論資料庫） ----------
+function openPlatform(p){ RV_SRC='other'; go('reviews'); $('#rv-plat').value=p||''; fillReviewFilters(); $('#rv-plat').value=p||''; fillReviewFilters(); renderReviews(); }
 function renderOther(){
-  if(!$('#ot-list')) return;
-  fillOtherFilters();
+  if(!$('#ot-cards')) return;
   const all=allReviews().filter(isOtherPlat), noiseAll=allReviewsAll().filter(r=>isOtherPlat(r)&&isNoise(r));
-  const cards=[['', '全部其他平台', all, noiseAll]].concat(platCounts(all).map(([k])=>[k,k,all.filter(r=>r.plat===k),noiseAll.filter(r=>r.plat===k)]));
-  $('#ot-cards').innerHTML=cards.map(([k,name,l,nz])=>{ const pos=l.filter(r=>r.sent===1).length, neg=l.filter(r=>r.sent===-1 || (r.rating!=null&&r.rating<=2)).length; const last=l.map(r=>r.date).sort().pop()||'—';
-    return `<div class="card tight mini ${OT_PLAT===k?'on':''}" data-p="${esc(k)}" role="button" tabindex="0"><span class="count">${esc(name)}</span><b>${l.length}</b><small>正面 ${pos}・負面 ${neg}・最新 ${esc(last)}${nz.length?`<br>另 ${nz.length} 則無關／待確認（不列入）`:''}</small></div>`; }).join('');
-  $('#ot-cards').querySelectorAll('.mini').forEach(c=>c.onclick=()=>{ OT_PLAT=c.dataset.p; $('#ot-plat').value=OT_PLAT; renderOther(); });
-  const list=otherList();
-  const pos=list.filter(r=>r.sent===1).length, neg=list.filter(r=>r.sent===-1).length;
-  const nz=list.filter(isNoise).length;
-  $('#ot-count').innerHTML=`共 ${list.length} 筆（正面 ${pos}、中立 ${list.length-pos-neg}、負面 ${neg}）`+(nz? `；其中 ${nz} 則是無關留言／待人工確認（灰色標籤），不列入統計。也可以在<a href="javascript:void(0)" onclick="showNoise()">評論資料庫的「無關／待確認」</a>查看` : '');
-  $('#ot-list').innerHTML=list.slice(0,500).map(r=>rvCard(r)).join('') || '<p style="padding:16px" class="count">目前還沒有其他平台的評論。</p>';
-  bindStatus($('#ot-list'));
+  const topT=l=>{ const m={}; l.forEach(r=>(r.topics||[]).forEach(t=>{ if(t!=='其他') m[t]=(m[t]||0)+1; })); return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join('、')||'—'; };
+  const cards=[['', '全部其他平台', all]].concat(platCounts(all).map(([k])=>[k,k,all.filter(r=>r.plat===k)]));
+  $('#ot-cards').innerHTML=cards.map(([k,name,l])=>{ const pos=l.filter(r=>r.sent===1).length, neg=l.filter(r=>r.sent===-1).length; const last=l.map(r=>r.date).sort().pop()||'—';
+    const rated=l.filter(r=>r.rating!=null), avg=rated.length? rated.reduce((a,r)=>a+r.rating,0)/rated.length : null;
+    return `<div class="card tight mini" data-p="${esc(k)}" role="button" tabindex="0" title="到評論資料庫看${esc(name)}的評論"><span class="count">${esc(name)}</span><b>${l.length}</b><small>正面 ${pos}・負面 ${neg}${avg!==null?'・平均 '+fmt(avg)+'★':''}<br>常提到：${esc(topT(l))}<br>最新 ${esc(last)}</small><span class="ot-go">看評論 →</span></div>`; }).join('');
+  $('#ot-cards').querySelectorAll('.mini').forEach(c=>{ c.onclick=()=>openPlatform(c.dataset.p); c.onkeydown=e=>{ if(e.key==='Enter') openPlatform(c.dataset.p); }; });
+  $('#ot-note').innerHTML = noiseAll.length? `另有 ${noiseAll.length} 則其他平台的留言被判為無關或待確認，不列入上面的統計，<a href="javascript:void(0)" onclick="showNoise()">到評論資料庫查看並處理</a>。` : '';
 }
 
 // ---------- 資料來源 ----------
@@ -2562,7 +2585,7 @@ async function cloudSync(){
     try{ j=JSON.parse(txt); }catch(e){ throw new Error(/<html/i.test(txt)? '網址打開的是登入或錯誤頁面；請確認部署時「誰可以存取」選了「所有人」，並使用結尾是 /exec 的網址' : '回傳格式不是 JSON'); }
     if(!j.ok) throw new Error(j.error||'讀取失敗');
     CLOUD=(j.reviews||[]).map(clRow2Review); CLOUD_KEYS=new Set(CLOUD.map(r=>r.store+'|'+r.sum));
-    CLOUD_REPORTS=(j.reports||[]); if(!WK.dirty) WK.progress=null;
+    CLOUD_REPORTS=(j.reports||[]); STORE_ADVICE=j.storeAdvice||STORE_ADVICE; if(!WK.dirty) WK.progress=null;
     Object.entries(j.status||{}).forEach(([id,st])=>{ if(ST_LABEL[st]) setSt(id, st, true); });
     CL.last=new Date(); CL.err=''; CL.tokenOk=j.tokenOk;
     fillReviewFilters(); const h=(location.hash||'').slice(1)||'overview'; go(h, true); renderSources(); renderWeekly(); renderMonthly();
@@ -2923,13 +2946,112 @@ function drvOverviewLine(){
   el.innerHTML='評分影響因素（迴歸）：'+(pos.length?'加分最多 '+pos.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+(neg.length?'；扣分最多 '+neg.map(c=>'<b>'+esc(c.name)+'</b> '+drvFmt(c.b)).join('、'):'')+'　<a href="javascript:void(0)" onclick="go(\'report\');setTimeout(()=>document.getElementById(\'drivers\').scrollIntoView({behavior:\'smooth\'}),60)">看分析 →</a>';
 }
 
+// ---------- 門市 AI 分析與建議（Gemini 依單一門市自己的評論撰寫，存在雲端「門市建議」工作表） ----------
+let STORE_ADVICE = {};   // 門市 → {updated, basedOn, data:{overview, issues:[{title,evidence,cause,actions,kpi}], strengths:[{title,evidence}]}}
+
+const advTextReviews = l => l.filter(r=>r.sum && !/只有星等|未留下文字|僅給予星等/.test(r.sum));
+
+// 全品牌：各主題占低分評論的比例（給 AI 和規則版做對照）
+function chainNegShares(){
+  const low=allReviews().filter(r=>r.sent===-1); const m={};
+  low.forEach(r=>(r.topics||[]).forEach(t=>{ if(t!=='其他') m[t]=(m[t]||0)+1; }));
+  return {n:low.length, m};
+}
+
+function storeAdviceInput(key){
+  const mine=allReviews().filter(r=>r.store===key), txt=advTextReviews(mine);
+  const isLow=r=> r.rating!=null? r.rating<=3 : r.sent===-1, isPos=r=> r.rating!=null? r.rating>=4 : r.sent===1;
+  const byDate=(a,b)=>sortKey(b.date)-sortKey(a.date);
+  const lowR=txt.filter(isLow).sort(byDate), posR=txt.filter(isPos).sort(byDate);
+  const pick=lowR.slice(0,50).concat(posR.slice(0,20));
+  const s=storeOf(key)||{};
+  const cnt=(l)=>{ const m={}; l.forEach(r=>(r.topics||[]).forEach(t=>{ if(t!=='其他') m[t]=(m[t]||0)+1; })); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+  const negT=cnt(mine.filter(r=>r.sent===-1)), posT=cnt(mine.filter(r=>r.sent===1));
+  const drinks={}; mine.filter(r=>r.sent===-1).forEach(r=>(r.drinks||[]).forEach(d=>drinks[d]=(drinks[d]||0)+1));
+  const ch=chainNegShares();
+  const stats=[ s.avg!=null? `Google 總評分 ${fmt(s.avg)}★（${nf(s.n||0)} 則評分）` : '',
+    s.r12!=null? `近 12 個月平均 ${fmt(s.r12)}★` : '',
+    `已收錄 ${mine.length} 則評論（有文字 ${txt.length} 則，低分 ${lowR.length} 則，好評 ${posR.length} 則）`,
+    negT.length? '負評主題次數：'+negT.slice(0,8).map(([t,c])=>t+' '+c+' 則（占本店負評 '+Math.round(100*c/Math.max(1,mine.filter(r=>r.sent===-1).length))+'%）').join('、') : '',
+    Object.keys(drinks).length? '負評提到的品項：'+Object.entries(drinks).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([d,c])=>d+' '+c).join('、') : '',
+    posT.length? '好評主題次數：'+posT.slice(0,5).map(([t,c])=>t+' '+c).join('、') : '' ].filter(Boolean).join('；');
+  const chain='全品牌負評共 '+ch.n+' 則，各主題占比：'+Object.entries(ch.m).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([t,c])=>t+' '+Math.round(100*c/Math.max(1,ch.n))+'%').join('、');
+  return {stats, chain, basedOn:mine.length, reviews:pick.map(r=>({date:String(r.date||''), rating:r.rating, topics:(r.topics||[]).join('、'), drinks:(r.drinks||[]).join('、'), summary:r.sum}))};
+}
+
+async function genStoreAdvice(key){
+  const inp=storeAdviceInput(key);
+  if(!inp.reviews.length) return {ok:false, error:'這家店還沒有有文字的評論，無法分析'};
+  const j=await clPost(Object.assign({action:'storeAI', store:key}, inp));
+  if(j.ok && j.advice) STORE_ADVICE[key]=j.advice;
+  return j;
+}
+
+// 規則版（還沒有 AI 分析時）：仍然引用本店自己的數字、品項與評論摘要
+function adviceFallbackHtml(key, low){
+  const neg=low.filter(r=>r.sent===-1 && (isRecent(r.date)||/^[12]年前$/.test(r.date)));
+  const m={}; neg.forEach(r=>(r.topics||[]).forEach(t=>{ if(ACTIONS[t]) (m[t]=m[t]||[]).push(r); }));
+  const top=Object.entries(m).sort((a,b)=>b[1].length-a[1].length).slice(0,3);
+  if(!top.length) return '';
+  const ch=chainNegShares();
+  return top.map(([t,l],i)=>{
+    const share=Math.round(100*l.length/Math.max(1,neg.length)), cs=Math.round(100*(ch.m[t]||0)/Math.max(1,ch.n));
+    const dr={}; l.forEach(r=>(r.drinks||[]).forEach(d=>dr[d]=(dr[d]||0)+1)); const drTop=Object.entries(dr).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const ex=advTextReviews(l).slice(0,2).map(r=>'「'+esc(r.sum)+'」').join('、');
+    return `<div class="sug"><div class="sug-h"><span class="prio ${i===0?'p1':'p2'}">${i===0?'優先':'其次'}</span><b>${esc(t)}</b><a href="#" class="count" data-topic="${esc(t)}">看這 ${l.length} 則評論 →</a></div>
+      <dl class="adv"><dt>依據</dt><dd>近兩年 ${l.length} 則負評提到，占本店負評 ${share}%（全品牌平均 ${cs}%${share>cs*1.3&&cs?'，明顯偏高':''}）${drTop.length?'；最常出現的品項：'+drTop.map(([d,c])=>esc(d)+' '+c+' 則').join('、'):''}${ex?'；例如 '+ex:''}</dd>
+      <dt>建議做法</dt><dd><ul>${ACTIONS[t].map(a=>`<li>${esc(a)}</li>`).join('')}</ul></dd></dl></div>`; }).join('');
+}
+
+function adviceAIHtml(key){
+  const a=STORE_ADVICE[key]; if(!a||!a.data) return '';
+  const d=a.data, iss=(d.issues||[]).slice(0,3), st=(d.strengths||[]).slice(0,2);
+  const now=allReviews().filter(r=>r.store===key).length, more=now-(a.basedOn||0);
+  const li=x=>(Array.isArray(x)?x:[x]).filter(Boolean).map(v=>`<li>${esc(v)}</li>`).join('');
+  return (d.overview? `<p class="adv-ov">${esc(d.overview)}</p>` : '')+
+    iss.map((it,i)=>`<div class="sug"><div class="sug-h"><span class="prio ${i===0?'p1':'p2'}">${i===0?'優先':i===1?'其次':'再來'}</span><b>${esc(it.title||'')}</b></div>
+      <dl class="adv">${it.evidence?`<dt>依據</dt><dd>${esc(it.evidence)}</dd>`:''}${it.cause?`<dt>原因分析</dt><dd>${esc(it.cause)}</dd>`:''}${it.actions&&it.actions.length?`<dt>建議做法</dt><dd><ul>${li(it.actions)}</ul></dd>`:''}${it.kpi?`<dt>追蹤指標</dt><dd>${esc(it.kpi)}</dd>`:''}</dl></div>`).join('')+
+    (st.length? `<div class="sug good"><div class="sug-h"><span class="prio p3">優勢</span><b>要維持的地方</b></div><ul>${st.map(x=>`<li><b>${esc(x.title||'')}</b>${x.evidence?'：'+esc(x.evidence):''}</li>`).join('')}</ul></div>` : '')+
+    `<p class="foot" style="margin-top:6px">Gemini 依本店 ${a.basedOn} 則評論分析・更新於 ${esc(String(a.updated||'').replace('T',' '))}${more>0?`・之後又進來 ${more} 則新評論，可以按「重新分析」更新`:''}</p>`;
+}
+
+function renderStoreAdvice(key, low, emptyHtml){
+  const box=$('#sd-ai'); if(!box) return;
+  const ai=adviceAIHtml(key), fb=ai? '' : adviceFallbackHtml(key, low);
+  const btn = CL.url ? `<div class="adv-tools no-print"><button class="btn sm" id="sd-ai-gen">${ai?'請 AI 重新分析這家店':'請 AI 依本店評論分析'}</button><span class="count" id="sd-ai-msg">${CL.tokenOk?'':'需要管理密碼才能產生 AI 分析。'}</span></div>` : '';
+  box.innerHTML = (ai || (fb? `<p class="count" style="margin:0 0 8px">目前是規則版建議（依本店數字自動整理）；按下方按鈕，Gemini 會讀這家店的評論寫出有依據的分析。</p>`+fb : emptyHtml)) + btn;
+  box.querySelectorAll('[data-topic]').forEach(a=>a.onclick=e=>{ e.preventDefault(); SD.topic=a.dataset.topic; SD.filter='low'; $('#sd-topic').value=SD.topic; syncChips(); renderStoreReviews(); $('#sd-reviews-h').scrollIntoView({behavior:'smooth'}); });
+  const g=$('#sd-ai-gen');
+  if(g) g.onclick=async()=>{
+    if(!CL.tokenOk){ $('#sd-ai-msg').textContent='需要管理密碼：請先到「匯入・AI 分析」輸入管理密碼並連線。'; return; }
+    g.disabled=true; $('#sd-ai-msg').textContent='Gemini 正在讀這家店的評論，大約 10～20 秒…';
+    try{ const j=await genStoreAdvice(key); if(!j.ok) throw new Error(j.error||'失敗'); renderStoreAdvice(key, low, emptyHtml); }
+    catch(e){ g.disabled=false; $('#sd-ai-msg').textContent='沒有成功：'+e.message; }
+  };
+}
+
+// 一次替全部門市產生（匯入頁的按鈕）
+async function genAllStoreAdvice(onlyMissing){
+  const msg=$('#adv-all-msg'), btn=$('#adv-all'), btn2=$('#adv-missing');
+  if(!CL.tokenOk){ msg.textContent='需要管理密碼：請先在上方連線並輸入管理密碼。'; return; }
+  const keys=STORES.map(s=>s.key).filter(k=>advTextReviews(allReviews().filter(r=>r.store===k)).length>0)
+    .filter(k=>!onlyMissing || !STORE_ADVICE[k] || allReviews().filter(r=>r.store===k).length>(STORE_ADVICE[k].basedOn||0));
+  if(!keys.length){ msg.textContent='每家門市的 AI 分析都已經是最新的。'; return; }
+  btn.disabled=btn2.disabled=true; let ok=0, fail=[];
+  for(let i=0;i<keys.length;i++){
+    msg.textContent=`正在分析 ${disp(keys[i])}（${i+1}／${keys.length}）…`;
+    try{ const j=await genStoreAdvice(keys[i]); if(j.ok) ok++; else fail.push(disp(keys[i])); }catch(e){ fail.push(disp(keys[i])); }
+    await new Promise(r=>setTimeout(r,1500));
+  }
+  btn.disabled=btn2.disabled=false;
+  msg.textContent=`完成：${ok} 家門市已更新 AI 分析`+(fail.length? `；${fail.length} 家沒有成功（${fail.join('、')}），可以再按一次「只更新有新評論的門市」重試。` : '。');
+}
+
 // ---------- 啟動 ----------
 fillReviewFilters(); fillTodoFilters(); renderReport(); initImport(); renderSources(); initWeekly(); initMonthly(); initCloud();
 ['#rv-q','#rv-plat','#rv-store','#rv-sent','#rv-topic','#rv-time','#rv-star'].forEach(s=>$(s).addEventListener(s==='#rv-q'?'input':'change', renderReviews));
 ['#td-src','#td-store','#td-star','#td-time','#td-status','#td-topic'].forEach(s=>$(s).addEventListener('change', renderTodo));
-document.querySelectorAll('#rv-src button').forEach(b=>b.onclick=()=>{ RV_SRC=b.dataset.src; fillReviewFilters(); renderReviews(); });
-['#ot-q','#ot-plat','#ot-store','#ot-topic','#ot-sent','#ot-time'].forEach(s=>$(s).addEventListener(s==='#ot-q'?'input':'change', ()=>{ if(s==='#ot-plat') OT_PLAT=$('#ot-plat').value; renderOther(); }));
-$('#ot-export').onclick=()=>exportReviews(otherList(),'叮咚AI_其他平台評論.csv');
+document.querySelectorAll('#rv-src button').forEach(b=>b.onclick=()=>{ RV_SRC=b.dataset.src; $('#rv-plat').value=''; fillReviewFilters(); renderReviews(); });
 $('#st-region').onchange=renderStores;
 document.querySelectorAll('#sd-chips button').forEach(b=>b.onclick=()=>{ SD.filter=b.dataset.f; syncChips(); renderStoreReviews(); });
 $('#sd-topic').onchange=()=>{ SD.topic=$('#sd-topic').value; renderStoreReviews(); };
@@ -2951,6 +3073,9 @@ $('#btn-ai-report').onclick=async()=>{
   catch(e){ msg($('#report-msg'),'產生失敗：'+e.message,true); }
 };
 go((location.hash||'').slice(1)||'overview');
+
+$('#adv-missing').onclick=()=>genAllStoreAdvice(true);
+$('#adv-all').onclick=()=>{ if(confirm('要讓 Gemini 重新分析全部門市嗎？大約需要幾分鐘。')) genAllStoreAdvice(false); };
 
 </script>
 </body>
