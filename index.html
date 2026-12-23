@@ -3010,8 +3010,8 @@ function adviceAIHtml(key){
   const li=x=>(Array.isArray(x)?x:[x]).filter(Boolean).map(v=>`<li>${esc(v)}</li>`).join('');
   return (d.overview? `<p class="adv-ov">${esc(d.overview)}</p>` : '')+
     iss.map((it,i)=>`<div class="sug"><div class="sug-h"><span class="prio ${i===0?'p1':'p2'}">${i===0?'優先':i===1?'其次':'再來'}</span><b>${esc(it.title||'')}</b></div>
-      <dl class="adv">${it.evidence?`<dt>依據</dt><dd>${esc(it.evidence)}</dd>`:''}${it.cause?`<dt>原因分析</dt><dd>${esc(it.cause)}</dd>`:''}${it.actions&&it.actions.length?`<dt>建議做法</dt><dd><ul>${li(it.actions)}</ul></dd>`:''}${it.kpi?`<dt>追蹤指標</dt><dd>${esc(it.kpi)}</dd>`:''}</dl></div>`).join('')+
-    (st.length? `<div class="sug good"><div class="sug-h"><span class="prio p3">優勢</span><b>要維持的地方</b></div><ul>${st.map(x=>`<li><b>${esc(x.title||'')}</b>${x.evidence?'：'+esc(x.evidence):''}</li>`).join('')}</ul></div>` : '')+
+      <dl class="adv">${it.evidence?`<dt>依據</dt><dd>${esc(String(it.evidence).replace(/^依據[:：]\s*/,''))}</dd>`:''}${it.cause?`<dt>原因分析</dt><dd>${esc(it.cause)}</dd>`:''}${it.actions&&it.actions.length?`<dt>建議做法</dt><dd><ul>${li(it.actions)}</ul></dd>`:''}${it.kpi?`<dt>追蹤指標</dt><dd>${esc(it.kpi)}</dd>`:''}</dl></div>`).join('')+
+    (st.length? `<div class="sug good"><div class="sug-h"><span class="prio p3">優勢</span><b>要維持的地方</b></div><ul>${st.map(x=>`<li><b>${esc(x.title||'')}</b>${x.evidence?'：'+esc(String(x.evidence).replace(/^依據[:：]\s*/,'')):''}</li>`).join('')}</ul></div>` : '')+
     `<p class="foot" style="margin-top:6px">Gemini 依本店 ${a.basedOn} 則評論分析・更新於 ${esc(String(a.updated||'').replace('T',' '))}${more>0?`・之後又進來 ${more} 則新評論，可以按「重新分析」更新`:''}</p>`;
 }
 
